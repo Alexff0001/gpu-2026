@@ -1218,6 +1218,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1FI2|rozenberg_alexey|0.2637|1|
 |3823B1PE4|terekhov_dmitriy|0.2737|4|
 |3823B1PE4|tsarkov_klim|0.2764|2|
+|3823B1PE1|morozov_nikita|0.2832|20|
 |3823B1PE3|peterson_roman|0.2892|16|
 |3823B1PE4|baranov_andrey|0.2979|9|
 |**REF**|**REF**|**0.3289**|**-**|
@@ -1277,11 +1278,11 @@ Passed: 1
 |3823B1PE1|gaivoronskiy_maxim|**8/8**|**332**|
 |3823B1PE1|golovanov_daniil|**8/8**|**343**|
 |3823B1PE1|ivanova_polina|**8/8**|**369**|
-|3823B1PE1|kondrashova_victoria|**8/8**|**331**|
+|3823B1PE1|kondrashova_victoria|**8/8**|**330**|
 |3823B1PE1|lazareva_ann|**8/8**|**328**|
 |3823B1PE1|makoveeva_sofia|4/8|176|
 |3823B1PE1|melnik_ivan|**8/8**|**366**|
-|3823B1PE1|morozov_nikita|7/8|292|
+|3823B1PE1|morozov_nikita|**8/8**|**319**|
 |3823B1PE1|nalitov_denis|**8/8**|**305**|
 |3823B1PE1|otcheskov_semyon|**8/8**|**435**|
 |3823B1PE1|perepelkin_iaroslav|**8/8**|**435**|
@@ -1295,7 +1296,7 @@ Passed: 1
 |3823B1PE1|tsibareva_ekaterina|**8/8**|**337**|
 |3823B1PE1|zhurin_ivan|**8/8**|**333**|
 
-Passed: 19
+Passed: 20
 
 ## 3823B1PE2
 |Group|Name|Passed|Score|
@@ -1378,7 +1379,7 @@ Passed: 20
 
 Passed: 20
 
-**Total Passed: 88**
+**Total Passed: 89**
 
 ---
 *Maximum Score: 512 (64 per task)*
