@@ -579,6 +579,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE1|nalitov_denis|0.2470|17|
 |3823B1PE2|alekseev_artemi|0.2473|18|
 |3823B1PE3|shkenev_ilya|0.2480|11|
+|3823B1PE3|tochilin_evgeniy|0.2489|23|
 |3823B1PE1|popova_elizaveta|0.2490|15|
 |3823B1PE3|bortsova_angelina|0.2491|3|
 |3823B1PE1|kondrashova_victoria|0.2491|9|
@@ -1347,29 +1348,29 @@ Passed: 18
 ## 3823B1PE3
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE3|Kamalagin_artem|**8/8**|**260**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**310**|
-|3823B1PE3|balchunayte_zlata|**8/8**|**326**|
-|3823B1PE3|batkov_filipp|**8/8**|**367**|
-|3823B1PE3|bortsova_angelina|**8/8**|**430**|
+|3823B1PE3|Kamalagin_artem|**8/8**|**259**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**309**|
+|3823B1PE3|balchunayte_zlata|**8/8**|**325**|
+|3823B1PE3|batkov_filipp|**8/8**|**366**|
+|3823B1PE3|bortsova_angelina|**8/8**|**429**|
 |3823B1PE3|borunov_vladislav|7/8|345|
 |3823B1PE3|buzulukski_danila|**8/8**|**300**|
 |3823B1PE3|dergachev_arseniy|**8/8**|**457**|
-|3823B1PE3|dorogin_vadim|**8/8**|**262**|
+|3823B1PE3|dorogin_vadim|**8/8**|**261**|
 |3823B1PE3|ermakov_alexei|**8/8**|**444**|
 |3823B1PE3|kopylov_danila|**8/8**|**343**|
-|3823B1PE3|korolev_kuzma|**8/8**|**357**|
+|3823B1PE3|korolev_kuzma|**8/8**|**356**|
 |3823B1PE3|marin_lev|**8/8**|**435**|
-|3823B1PE3|pankov_andrey|**8/8**|**278**|
-|3823B1PE3|paramonov_leonid|**8/8**|**296**|
-|3823B1PE3|peterson_roman|**8/8**|**258**|
+|3823B1PE3|pankov_andrey|**8/8**|**277**|
+|3823B1PE3|paramonov_leonid|**8/8**|**295**|
+|3823B1PE3|peterson_roman|**8/8**|**257**|
 |3823B1PE3|rastvorov_kirill|**8/8**|**446**|
 |3823B1PE3|salykina_alena|7/8|297|
-|3823B1PE3|samoylenko_ilya|**8/8**|**293**|
+|3823B1PE3|samoylenko_ilya|**8/8**|**292**|
 |3823B1PE3|shemetov_daniil|**8/8**|**358**|
 |3823B1PE3|shkenev_ilya|**8/8**|**339**|
-|3823B1PE3|smetanin_dmitriy|**8/8**|**303**|
-|3823B1PE3|tochilin_evgeniy|1/8|38|
+|3823B1PE3|smetanin_dmitriy|**8/8**|**302**|
+|3823B1PE3|tochilin_evgeniy|2/8|70|
 
 Passed: 20
 
