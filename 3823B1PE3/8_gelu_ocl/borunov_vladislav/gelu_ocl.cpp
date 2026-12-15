@@ -5,351 +5,186 @@
 #include <CL/cl.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
-#include <thread>
-#include <vector>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#ifdef __linux__
+#include <sys/mman.h>
+#endif
 
 namespace {
 
-constexpr int kStreams = 4;
-constexpr size_t kChunk = size_t(1) << 22;
-constexpr size_t kChunk4 = kChunk >> 2;
-constexpr size_t kSmallThreshold = size_t(1) << 20;
-
-const char kKernelSource[] = R"CLC(
-__kernel void gelu_vec4(__global float4* data, ulong off4, ulong count4) {
-    const ulong i = (ulong)get_global_id(0);
-    if (i >= count4) return;
-    const ulong idx = off4 + i;
-    const float4 x = data[idx];
-    const float4 u = x * (-1.5957691216f - 0.0713548163f * x * x);
-    data[idx] = native_divide(x, 1.0f + native_exp(u));
-}
-
-__kernel void gelu_tail(__global float* data, ulong start, ulong n) {
-    const ulong i = start + (ulong)get_global_id(0);
-    if (i >= n) return;
+constexpr char kSource[] = R"CLC(
+__kernel void gelu(__global float* data, ulong count) {
+    const size_t i = get_global_id(0);
+    if (i >= count) return;
     const float x = data[i];
-    const float u = x * (-1.5957691216f - 0.0713548163f * x * x);
-    data[i] = native_divide(x, 1.0f + native_exp(u));
+    // Use the specified tanh approximation without relaxed math or exp overflow.
+    const float z = 0.7978845608028654f * fma(0.044715f * x * x, x, x);
+    data[i] = (0.5f * x) * (1.0f + tanh(z));
 }
 )CLC";
 
-struct OclState {
-  int platform_index = -1;
-  cl_context context = nullptr;
-  cl_command_queue queues[kStreams] = {};
-  cl_program program = nullptr;
-  cl_kernel kernels_vec4[kStreams] = {};
-  cl_kernel kernel_tail = nullptr;
-  cl_mem d_data = nullptr;
-  cl_mem pin_in = nullptr;
-  cl_mem pin_out = nullptr;
-  float *h_in = nullptr;
-  float *h_out = nullptr;
-  size_t cap = 0;
-  std::vector<cl_event> events;
+void Check(cl_int status, const char* operation) {
+    if (status != CL_SUCCESS) {
+        throw std::runtime_error(std::string(operation) + " failed: " +
+                                 std::to_string(status));
+    }
+}
 
-  ~OclState() { ReleaseAll(); }
+constexpr size_t kBlock = 1u << 21;
+constexpr size_t kDepth = 3;
 
-  void ReleaseBuffers() {
-    if (queues[0]) {
-      if (pin_in && h_in) {
-        clEnqueueUnmapMemObject(queues[0], pin_in, h_in, 0, nullptr, nullptr);
-      }
-      if (pin_out && h_out) {
-        clEnqueueUnmapMemObject(queues[0], pin_out, h_out, 0, nullptr, nullptr);
-      }
-      clFinish(queues[0]);
-    }
-    h_in = nullptr;
-    h_out = nullptr;
-    if (pin_in) {
-      clReleaseMemObject(pin_in);
-      pin_in = nullptr;
-    }
-    if (pin_out) {
-      clReleaseMemObject(pin_out);
-      pin_out = nullptr;
-    }
-    if (d_data) {
-      clReleaseMemObject(d_data);
-      d_data = nullptr;
-    }
-    cap = 0;
-  }
+struct Slot {
+    cl_command_queue queue = nullptr;
+    cl_mem data = nullptr;
+    float* mapped = nullptr;
+    size_t size = 0;
 
-  void ReleaseAll() {
-    ReleaseBuffers();
-    for (int s = 0; s < kStreams; ++s) {
-      if (kernels_vec4[s]) {
-        clReleaseKernel(kernels_vec4[s]);
-        kernels_vec4[s] = nullptr;
-      }
-    }
-    if (kernel_tail) {
-      clReleaseKernel(kernel_tail);
-      kernel_tail = nullptr;
-    }
-    if (program) {
-      clReleaseProgram(program);
-      program = nullptr;
-    }
-    for (int s = 0; s < kStreams; ++s) {
-      if (queues[s]) {
-        clReleaseCommandQueue(queues[s]);
-        queues[s] = nullptr;
-      }
-    }
-    if (context) {
-      clReleaseContext(context);
-      context = nullptr;
-    }
-    platform_index = -1;
-  }
-
-  bool Init(int platform) {
-    if (context && platform_index == platform) {
-      return true;
-    }
-    ReleaseAll();
-
-    cl_uint num_platforms = 0;
-    if (clGetPlatformIDs(0, nullptr, &num_platforms) != CL_SUCCESS ||
-        platform < 0 || static_cast<cl_uint>(platform) >= num_platforms) {
-      return false;
-    }
-    std::vector<cl_platform_id> platforms(num_platforms);
-    if (clGetPlatformIDs(num_platforms, platforms.data(), nullptr) !=
-        CL_SUCCESS) {
-      return false;
+    void Map(cl_map_flags flags, cl_bool blocking) {
+        cl_int err;
+        mapped = static_cast<float*>(clEnqueueMapBuffer(
+            queue, data, blocking, flags, 0, size * sizeof(float),
+            0, nullptr, nullptr, &err));
+        Check(err, "clEnqueueMapBuffer");
     }
 
-    cl_device_id device = nullptr;
-    if (clGetDeviceIDs(platforms[platform], CL_DEVICE_TYPE_GPU, 1, &device,
-                       nullptr) != CL_SUCCESS ||
-        !device) {
-      return false;
+    void Unmap() {
+        Check(clEnqueueUnmapMemObject(queue, data, mapped, 0, nullptr, nullptr),
+              "clEnqueueUnmapMemObject");
+        mapped = nullptr;
     }
 
-    cl_int err = CL_SUCCESS;
-    cl_context_properties props[] = {
-        CL_CONTEXT_PLATFORM,
-        reinterpret_cast<cl_context_properties>(platforms[platform]), 0};
-    context = clCreateContext(props, 1, &device, nullptr, nullptr, &err);
-    if (err != CL_SUCCESS || !context) {
-      ReleaseAll();
-      return false;
+    ~Slot() {
+        if (mapped) clEnqueueUnmapMemObject(queue, data, mapped, 0, nullptr, nullptr);
+        if (queue) clFinish(queue);
+        if (data) clReleaseMemObject(data);
+        if (queue) clReleaseCommandQueue(queue);
     }
-
-    for (int s = 0; s < kStreams; ++s) {
-      queues[s] = clCreateCommandQueue(context, device, 0, &err);
-      if (err != CL_SUCCESS || !queues[s]) {
-        ReleaseAll();
-        return false;
-      }
-    }
-
-    const char *src = kKernelSource;
-    const size_t src_len = sizeof(kKernelSource) - 1;
-    program = clCreateProgramWithSource(context, 1, &src, &src_len, &err);
-    if (err != CL_SUCCESS || !program) {
-      ReleaseAll();
-      return false;
-    }
-
-    err =
-        clBuildProgram(program, 1, &device,
-                       "-cl-std=CL1.2 -cl-fast-relaxed-math", nullptr, nullptr);
-    if (err != CL_SUCCESS) {
-      ReleaseAll();
-      return false;
-    }
-
-    for (int s = 0; s < kStreams; ++s) {
-      kernels_vec4[s] = clCreateKernel(program, "gelu_vec4", &err);
-      if (err != CL_SUCCESS || !kernels_vec4[s]) {
-        ReleaseAll();
-        return false;
-      }
-    }
-    kernel_tail = clCreateKernel(program, "gelu_tail", &err);
-    if (err != CL_SUCCESS || !kernel_tail) {
-      ReleaseAll();
-      return false;
-    }
-
-    platform_index = platform;
-    return true;
-  }
-
-  bool Reserve(size_t n) {
-    if (n <= cap && d_data) {
-      return true;
-    }
-    ReleaseBuffers();
-    const size_t bytes = n * sizeof(float);
-    cl_int err = CL_SUCCESS;
-    d_data = clCreateBuffer(context, CL_MEM_READ_WRITE, bytes, nullptr, &err);
-    if (err != CL_SUCCESS || !d_data) {
-      ReleaseBuffers();
-      return false;
-    }
-    if (n > kSmallThreshold) {
-      pin_in =
-          clCreateBuffer(context, CL_MEM_READ_WRITE | CL_MEM_ALLOC_HOST_PTR,
-                         bytes, nullptr, &err);
-      if (err == CL_SUCCESS && pin_in) {
-        h_in = static_cast<float *>(
-            clEnqueueMapBuffer(queues[0], pin_in, CL_TRUE, CL_MAP_WRITE, 0,
-                               bytes, 0, nullptr, nullptr, &err));
-        if (err != CL_SUCCESS)
-          h_in = nullptr;
-      }
-      pin_out =
-          clCreateBuffer(context, CL_MEM_READ_WRITE | CL_MEM_ALLOC_HOST_PTR,
-                         bytes, nullptr, &err);
-      if (err == CL_SUCCESS && pin_out) {
-        h_out = static_cast<float *>(
-            clEnqueueMapBuffer(queues[0], pin_out, CL_TRUE, CL_MAP_READ, 0,
-                               bytes, 0, nullptr, nullptr, &err));
-        if (err != CL_SUCCESS)
-          h_out = nullptr;
-      }
-      const size_t chunks = ((n >> 2) + kChunk4 - 1) / kChunk4;
-      if (events.size() < chunks) {
-        events.resize(chunks, nullptr);
-      }
-    }
-    cap = n;
-    return true;
-  }
 };
 
-} // namespace
+struct State {
+    int platform;
+    cl_context context = nullptr;
+    cl_program program = nullptr;
+    cl_kernel kernel = nullptr;
+    std::array<Slot, kDepth> slots;
 
-std::vector<float> GeluOCL(const std::vector<float> &input, int platform) {
-  const size_t n = input.size();
-  if (n == 0) {
-    return {};
-  }
+    explicit State(int index) : platform(index) {}
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
 
-  static OclState s;
-  if (!s.Init(platform) || !s.Reserve(n)) {
-    return {};
-  }
-
-  const size_t bytes = n * sizeof(float);
-  const size_t n4_total = n >> 2;
-  const size_t rem = n & 3;
-  const cl_ulong n_ul = static_cast<cl_ulong>(n);
-
-  if (n <= kSmallThreshold || !s.h_in || !s.h_out) {
-    clEnqueueWriteBuffer(s.queues[0], s.d_data, CL_FALSE, 0, bytes,
-                         input.data(), 0, nullptr, nullptr);
-    if (n4_total > 0) {
-      cl_ulong off4 = 0;
-      cl_ulong cnt4 = static_cast<cl_ulong>(n4_total);
-      clSetKernelArg(s.kernels_vec4[0], 0, sizeof(cl_mem), &s.d_data);
-      clSetKernelArg(s.kernels_vec4[0], 1, sizeof(cl_ulong), &off4);
-      clSetKernelArg(s.kernels_vec4[0], 2, sizeof(cl_ulong), &cnt4);
-      const size_t local = 256;
-      const size_t global = (n4_total + local - 1) / local * local;
-      clEnqueueNDRangeKernel(s.queues[0], s.kernels_vec4[0], 1, nullptr,
-                             &global, &local, 0, nullptr, nullptr);
+    ~State() {
+        if (kernel) clReleaseKernel(kernel);
+        if (program) clReleaseProgram(program);
+        if (context) clReleaseContext(context);
     }
-    if (rem > 0) {
-      cl_ulong tail_start = static_cast<cl_ulong>(n4_total << 2);
-      clSetKernelArg(s.kernel_tail, 0, sizeof(cl_mem), &s.d_data);
-      clSetKernelArg(s.kernel_tail, 1, sizeof(cl_ulong), &tail_start);
-      clSetKernelArg(s.kernel_tail, 2, sizeof(cl_ulong), &n_ul);
-      const size_t global = rem;
-      clEnqueueNDRangeKernel(s.queues[0], s.kernel_tail, 1, nullptr, &global,
-                             nullptr, 0, nullptr, nullptr);
+
+    void Init() {
+        cl_uint count = 0;
+        Check(clGetPlatformIDs(0, nullptr, &count), "clGetPlatformIDs");
+        if (platform < 0 || static_cast<cl_uint>(platform) >= count)
+            throw std::out_of_range("Invalid OpenCL platform");
+        std::vector<cl_platform_id> ids(count);
+        Check(clGetPlatformIDs(count, ids.data(), nullptr), "clGetPlatformIDs");
+        cl_device_id gpu;
+        Check(clGetDeviceIDs(ids[platform], CL_DEVICE_TYPE_GPU, 1, &gpu, nullptr),
+              "clGetDeviceIDs");
+        const cl_context_properties props[] = {
+            CL_CONTEXT_PLATFORM, reinterpret_cast<cl_context_properties>(ids[platform]), 0};
+        cl_int err;
+        context = clCreateContext(props, 1, &gpu, nullptr, nullptr, &err);
+        Check(err, "clCreateContext");
+        for (auto& slot : slots) {
+            slot.queue = clCreateCommandQueue(context, gpu, 0, &err);
+            Check(err, "clCreateCommandQueue");
+            slot.data = clCreateBuffer(context, CL_MEM_READ_WRITE | CL_MEM_ALLOC_HOST_PTR,
+                                       kBlock * sizeof(float), nullptr, &err);
+            Check(err, "clCreateBuffer");
+        }
+        const char* src = kSource;
+        program = clCreateProgramWithSource(context, 1, &src, nullptr, &err);
+        Check(err, "clCreateProgramWithSource");
+        err = clBuildProgram(program, 1, &gpu, nullptr, nullptr, nullptr);
+        if (err != CL_SUCCESS) {
+            size_t bytes = 0;
+            clGetProgramBuildInfo(program, gpu, CL_PROGRAM_BUILD_LOG, 0, nullptr, &bytes);
+            std::string log(bytes, '\0');
+            if (bytes) clGetProgramBuildInfo(program, gpu, CL_PROGRAM_BUILD_LOG,
+                                             bytes, log.data(), nullptr);
+            throw std::runtime_error("clBuildProgram failed: " + log);
+        }
+        kernel = clCreateKernel(program, "gelu", &err);
+        Check(err, "clCreateKernel");
     }
-    clFlush(s.queues[0]);
-    std::vector<float> output(n);
-    clEnqueueReadBuffer(s.queues[0], s.d_data, CL_TRUE, 0, bytes, output.data(),
-                        0, nullptr, nullptr);
-    return output;
-  }
 
-  std::vector<float> output;
-  std::thread alloc_thread([&output, n] { output.resize(n); });
+    void Submit(Slot& slot, const float* input, size_t n) {
+        const cl_ulong count = n;
+        Check(clSetKernelArg(kernel, 0, sizeof(slot.data), &slot.data), "clSetKernelArg");
+        Check(clSetKernelArg(kernel, 1, sizeof(count), &count), "clSetKernelArg");
+        slot.size = n;
+        slot.Map(CL_MAP_WRITE_INVALIDATE_REGION, CL_TRUE);
+        std::memcpy(slot.mapped, input, n * sizeof(float));
+        slot.Unmap();
+        constexpr size_t local = 256;
+        const size_t global = (n + local - 1) / local * local;
+        Check(clEnqueueNDRangeKernel(slot.queue, kernel, 1, nullptr, &global, &local,
+                                     0, nullptr, nullptr), "clEnqueueNDRangeKernel");
+        slot.Map(CL_MAP_READ, CL_FALSE);
+        Check(clFlush(slot.queue), "clFlush");
+    }
+};
 
-  const size_t chunks = (n4_total + kChunk4 - 1) / kChunk4;
-  if (s.events.size() < chunks) {
-    s.events.resize(chunks, nullptr);
-  }
+void HintHugePages(std::vector<float>& output) {
+#if defined(__linux__) && defined(MADV_HUGEPAGE)
+    constexpr std::uintptr_t page = 2u << 20;
+    const auto base = reinterpret_cast<std::uintptr_t>(output.data());
+    const auto begin = (base + page - 1) & ~(page - 1);
+    const auto end = (base + output.capacity() * sizeof(float)) & ~(page - 1);
+    if (base && begin < end)
+        (void)madvise(reinterpret_cast<void*>(begin), end - begin, MADV_HUGEPAGE);
+#else
+    (void)output;
+#endif
+}
 
-  for (size_t c = 0; c < chunks; ++c) {
-    const size_t off4 = c * kChunk4;
-    const size_t off = off4 << 2;
-    const size_t len4 = std::min(kChunk4, n4_total - off4);
-    const size_t chunk_bytes = (len4 << 2) * sizeof(float);
-    const int slot = static_cast<int>(c % kStreams);
-    cl_command_queue q = s.queues[slot];
-    cl_kernel k = s.kernels_vec4[slot];
+}  // namespace
 
-    std::memcpy(s.h_in + off, input.data() + off, chunk_bytes);
-    clEnqueueWriteBuffer(q, s.d_data, CL_FALSE, off * sizeof(float),
-                         chunk_bytes, s.h_in + off, 0, nullptr, nullptr);
-
-    const cl_ulong arg_off4 = static_cast<cl_ulong>(off4);
-    const cl_ulong arg_cnt4 = static_cast<cl_ulong>(len4);
-    clSetKernelArg(k, 0, sizeof(cl_mem), &s.d_data);
-    clSetKernelArg(k, 1, sizeof(cl_ulong), &arg_off4);
-    clSetKernelArg(k, 2, sizeof(cl_ulong), &arg_cnt4);
-    const size_t local = 256;
-    const size_t global = (len4 + local - 1) / local * local;
-    clEnqueueNDRangeKernel(q, k, 1, nullptr, &global, &local, 0, nullptr,
-                           nullptr);
-
-    clEnqueueReadBuffer(q, s.d_data, CL_FALSE, off * sizeof(float), chunk_bytes,
-                        s.h_out + off, 0, nullptr, &s.events[c]);
-    clFlush(q);
-  }
-
-  cl_event tail_event = nullptr;
-  const size_t tail_start = n4_total << 2;
-  const size_t tail_bytes = rem * sizeof(float);
-  if (rem > 0) {
-    std::memcpy(s.h_in + tail_start, input.data() + tail_start, tail_bytes);
-    clEnqueueWriteBuffer(s.queues[0], s.d_data, CL_FALSE,
-                         tail_start * sizeof(float), tail_bytes,
-                         s.h_in + tail_start, 0, nullptr, nullptr);
-    const cl_ulong arg_start = static_cast<cl_ulong>(tail_start);
-    clSetKernelArg(s.kernel_tail, 0, sizeof(cl_mem), &s.d_data);
-    clSetKernelArg(s.kernel_tail, 1, sizeof(cl_ulong), &arg_start);
-    clSetKernelArg(s.kernel_tail, 2, sizeof(cl_ulong), &n_ul);
-    const size_t global = rem;
-    clEnqueueNDRangeKernel(s.queues[0], s.kernel_tail, 1, nullptr, &global,
-                           nullptr, 0, nullptr, nullptr);
-    clEnqueueReadBuffer(s.queues[0], s.d_data, CL_FALSE,
-                        tail_start * sizeof(float), tail_bytes,
-                        s.h_out + tail_start, 0, nullptr, &tail_event);
-    clFlush(s.queues[0]);
-  }
-
-  alloc_thread.join();
-
-  for (size_t c = 0; c < chunks; ++c) {
-    const size_t off4 = c * kChunk4;
-    const size_t off = off4 << 2;
-    const size_t len4 = std::min(kChunk4, n4_total - off4);
-    const size_t chunk_bytes = (len4 << 2) * sizeof(float);
-    clWaitForEvents(1, &s.events[c]);
-    clReleaseEvent(s.events[c]);
-    s.events[c] = nullptr;
-    std::memcpy(output.data() + off, s.h_out + off, chunk_bytes);
-  }
-
-  if (rem > 0) {
-    clWaitForEvents(1, &tail_event);
-    clReleaseEvent(tail_event);
-    std::memcpy(output.data() + tail_start, s.h_out + tail_start, tail_bytes);
-  }
-
-  return output;
+std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
+    const size_t n = input.size();
+    if (!n) return {};
+    static thread_local std::unique_ptr<State> state;
+    if (!state || state->platform != platform) {
+        auto next = std::make_unique<State>(platform);
+        next->Init();
+        state = std::move(next);
+    }
+    std::vector<float> result;
+    result.reserve(n);
+    HintHugePages(result);
+    const size_t blocks = (n + kBlock - 1) / kBlock;
+    try {
+        for (size_t i = 0; i < blocks + kDepth; ++i) {
+            Slot& slot = state->slots[i % kDepth];
+            if (i >= kDepth) {
+                Check(clFinish(slot.queue), "clFinish");
+                result.insert(result.end(), slot.mapped, slot.mapped + slot.size);
+                slot.Unmap();
+            }
+            if (i < blocks) {
+                const size_t offset = i * kBlock;
+                state->Submit(slot, input.data() + offset, std::min(n - offset, kBlock));
+            }
+        }
+        return result;
+    } catch (...) {
+        state.reset();
+        throw;
+    }
 }
