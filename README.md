@@ -825,6 +825,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE4|tsarkov_klim|0.1449|6|
 |3823B1PE3|shkenev_ilya|0.1451|12|
 |3823B1PE2|romanov_rodion|0.1455|12|
+|3823B1PE3|tochilin_evgeniy|0.1459|23|
 |3823B1PE2|zorin_danila_artemovich|0.1461|2|
 |3823B1PE2|kotelnikova_anastasia|0.1464|3|
 |3823B1PE2|alekseev_artemi|0.1498|17|
@@ -1363,7 +1364,7 @@ Passed: 18
 |3823B1PE3|korolev_kuzma|**8/8**|**355**|
 |3823B1PE3|marin_lev|**8/8**|**435**|
 |3823B1PE3|pankov_andrey|**8/8**|**276**|
-|3823B1PE3|paramonov_leonid|**8/8**|**294**|
+|3823B1PE3|paramonov_leonid|**8/8**|**293**|
 |3823B1PE3|peterson_roman|**8/8**|**256**|
 |3823B1PE3|rastvorov_kirill|**8/8**|**446**|
 |3823B1PE3|salykina_alena|7/8|297|
@@ -1371,7 +1372,7 @@ Passed: 18
 |3823B1PE3|shemetov_daniil|**8/8**|**358**|
 |3823B1PE3|shkenev_ilya|**8/8**|**339**|
 |3823B1PE3|smetanin_dmitriy|**8/8**|**301**|
-|3823B1PE3|tochilin_evgeniy|3/8|100|
+|3823B1PE3|tochilin_evgeniy|4/8|121|
 
 Passed: 20
 
