@@ -423,6 +423,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 ## 1_gelu_omp (134217728 elements)
 |Group|Name|Result|Rank|
 |-----|----|------|----|
+|3823B1PE3|salykina_alena|0.0636|22|
 |3823B1PE1|makoveeva_sofia|0.0841|14|
 |3823B1PE1|shilin_nikita|0.0864|6|
 |3823B1PE1|sabirov_saveliy|0.1032|19|
@@ -1326,27 +1327,28 @@ Passed: 18
 ## 3823B1PE3
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE3|Kamalagin_artem|**8/8**|**268**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**318**|
-|3823B1PE3|balchunayte_zlata|**8/8**|**334**|
-|3823B1PE3|batkov_filipp|**8/8**|**375**|
-|3823B1PE3|bortsova_angelina|**8/8**|**438**|
-|3823B1PE3|borunov_vladislav|7/8|353|
-|3823B1PE3|buzulukski_danila|**8/8**|**308**|
-|3823B1PE3|dergachev_arseniy|**8/8**|**465**|
-|3823B1PE3|dorogin_vadim|**8/8**|**270**|
-|3823B1PE3|ermakov_alexei|**8/8**|**450**|
-|3823B1PE3|kopylov_danila|**8/8**|**349**|
-|3823B1PE3|korolev_kuzma|**8/8**|**365**|
-|3823B1PE3|marin_lev|**8/8**|**443**|
-|3823B1PE3|pankov_andrey|**8/8**|**286**|
-|3823B1PE3|paramonov_leonid|**8/8**|**304**|
-|3823B1PE3|peterson_roman|**8/8**|**266**|
-|3823B1PE3|rastvorov_kirill|**8/8**|**452**|
-|3823B1PE3|samoylenko_ilya|**8/8**|**301**|
-|3823B1PE3|shemetov_daniil|**8/8**|**365**|
-|3823B1PE3|shkenev_ilya|**8/8**|**347**|
-|3823B1PE3|smetanin_dmitriy|**8/8**|**311**|
+|3823B1PE3|Kamalagin_artem|**8/8**|**267**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**317**|
+|3823B1PE3|balchunayte_zlata|**8/8**|**333**|
+|3823B1PE3|batkov_filipp|**8/8**|**374**|
+|3823B1PE3|bortsova_angelina|**8/8**|**437**|
+|3823B1PE3|borunov_vladislav|7/8|352|
+|3823B1PE3|buzulukski_danila|**8/8**|**307**|
+|3823B1PE3|dergachev_arseniy|**8/8**|**464**|
+|3823B1PE3|dorogin_vadim|**8/8**|**269**|
+|3823B1PE3|ermakov_alexei|**8/8**|**449**|
+|3823B1PE3|kopylov_danila|**8/8**|**348**|
+|3823B1PE3|korolev_kuzma|**8/8**|**364**|
+|3823B1PE3|marin_lev|**8/8**|**442**|
+|3823B1PE3|pankov_andrey|**8/8**|**285**|
+|3823B1PE3|paramonov_leonid|**8/8**|**303**|
+|3823B1PE3|peterson_roman|**8/8**|**265**|
+|3823B1PE3|rastvorov_kirill|**8/8**|**451**|
+|3823B1PE3|salykina_alena|1/8|43|
+|3823B1PE3|samoylenko_ilya|**8/8**|**300**|
+|3823B1PE3|shemetov_daniil|**8/8**|**364**|
+|3823B1PE3|shkenev_ilya|**8/8**|**346**|
+|3823B1PE3|smetanin_dmitriy|**8/8**|**310**|
 
 Passed: 20
 
