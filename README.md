@@ -1200,6 +1200,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE4|remizov_kirill|0.2412|12|
 |3823B1PE3|korolev_kuzma|0.2414|8|
 |3823B1PE1|zhurin_ivan|0.2416|11|
+|3823B1PE3|tochilin_evgeniy|0.2419|21|
 |3823B1FI2|ashihmin_daniil|0.2420|3|
 |3823B1PE4|vdovin_artem|0.2427|15|
 |3823B1PE1|melnik_ivan|0.2435|15|
@@ -1353,31 +1354,31 @@ Passed: 18
 ## 3823B1PE3
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE3|Kamalagin_artem|**8/8**|**255**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**305**|
+|3823B1PE3|Kamalagin_artem|**8/8**|**254**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**304**|
 |3823B1PE3|balchunayte_zlata|**8/8**|**322**|
-|3823B1PE3|batkov_filipp|**8/8**|**363**|
-|3823B1PE3|bortsova_angelina|**8/8**|**428**|
+|3823B1PE3|batkov_filipp|**8/8**|**362**|
+|3823B1PE3|bortsova_angelina|**8/8**|**427**|
 |3823B1PE3|borunov_vladislav|7/8|344|
-|3823B1PE3|buzulukski_danila|**8/8**|**300**|
+|3823B1PE3|buzulukski_danila|**8/8**|**299**|
 |3823B1PE3|dergachev_arseniy|**8/8**|**455**|
-|3823B1PE3|dorogin_vadim|**8/8**|**257**|
+|3823B1PE3|dorogin_vadim|**8/8**|**256**|
 |3823B1PE3|ermakov_alexei|**8/8**|**443**|
 |3823B1PE3|kopylov_danila|**8/8**|**343**|
 |3823B1PE3|korolev_kuzma|**8/8**|**353**|
-|3823B1PE3|marin_lev|**8/8**|**434**|
-|3823B1PE3|pankov_andrey|**8/8**|**273**|
-|3823B1PE3|paramonov_leonid|**8/8**|**291**|
-|3823B1PE3|peterson_roman|**8/8**|**253**|
+|3823B1PE3|marin_lev|**8/8**|**433**|
+|3823B1PE3|pankov_andrey|**8/8**|**272**|
+|3823B1PE3|paramonov_leonid|**8/8**|**290**|
+|3823B1PE3|peterson_roman|**8/8**|**252**|
 |3823B1PE3|rastvorov_kirill|**8/8**|**445**|
 |3823B1PE3|salykina_alena|7/8|297|
 |3823B1PE3|samoylenko_ilya|**8/8**|**288**|
-|3823B1PE3|shemetov_daniil|**8/8**|**358**|
-|3823B1PE3|shkenev_ilya|**8/8**|**339**|
-|3823B1PE3|smetanin_dmitriy|**8/8**|**298**|
-|3823B1PE3|tochilin_evgeniy|7/8|218|
+|3823B1PE3|shemetov_daniil|**8/8**|**357**|
+|3823B1PE3|shkenev_ilya|**8/8**|**338**|
+|3823B1PE3|smetanin_dmitriy|**8/8**|**297**|
+|3823B1PE3|tochilin_evgeniy|**8/8**|**255**|
 
-Passed: 20
+Passed: 21
 
 ## 3823B1PE4
 |Group|Name|Passed|Score|
@@ -1408,7 +1409,7 @@ Passed: 20
 
 Passed: 20
 
-**Total Passed: 90**
+**Total Passed: 91**
 
 ---
 *Maximum Score: 512 (64 per task)*
