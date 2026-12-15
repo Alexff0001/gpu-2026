@@ -3,48 +3,48 @@
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
 
-#include <stdexcept>
-#include <string>
+#include <cstddef>
 
 namespace {
 
-void ThrowCudaError(const char* what, cudaError_t err) {
-    throw std::runtime_error(std::string(what) + ": " +
-                             cudaGetErrorString(err));
-}
-
-void ThrowCublasError(const char* what, cublasStatus_t status) {
-    throw std::runtime_error(std::string(what) + ": cublasStatus = " +
-                             std::to_string(static_cast<int>(status)));
-}
-
-struct DeviceBuffer {
-    float* ptr = nullptr;
-    size_t bytes = 0;
-
-    void grow(size_t need_bytes) {
-        if (need_bytes <= bytes) {
-            return;
-        }
-        free();
-        cudaError_t err = cudaMalloc(&ptr, need_bytes);
-        if (err != cudaSuccess) {
-            ptr = nullptr;
-            bytes = 0;
-            ThrowCudaError("cudaMalloc failed", err);
-        }
-        bytes = need_bytes;
+// Handle, stream and device memory are created once and reused between calls.
+class CublasContext {
+public:
+    static CublasContext& Get() {
+        static CublasContext ctx;
+        return ctx;
     }
 
-    void free() {
-        if (ptr != nullptr) {
-            cudaFree(ptr);
-            ptr = nullptr;
-            bytes = 0;
+    CublasContext(const CublasContext&) = delete;
+    CublasContext& operator=(const CublasContext&) = delete;
+
+    cublasHandle_t Handle() const { return handle_; }
+    cudaStream_t Stream() const { return stream_; }
+
+    // One device slab for A, B and C; it grows only when a bigger matrix arrives.
+    float* Workspace(std::size_t elems_per_matrix) {
+        if (elems_per_matrix > capacity_) {
+            if (slab_ != nullptr) {
+                cudaFree(slab_);
+            }
+            cudaMalloc(reinterpret_cast<void**>(&slab_),
+                       3 * elems_per_matrix * sizeof(float));
+            capacity_ = elems_per_matrix;
         }
+        return slab_;
     }
 
-    ~DeviceBuffer() { free(); }
+private:
+    CublasContext() {
+        cudaStreamCreateWithFlags(&stream_, cudaStreamNonBlocking);
+        cublasCreate(&handle_);
+        cublasSetStream(handle_, stream_);
+    }
+
+    cublasHandle_t handle_ = nullptr;
+    cudaStream_t stream_ = nullptr;
+    float* slab_ = nullptr;
+    std::size_t capacity_ = 0;
 };
 
 }  // namespace
@@ -52,59 +52,38 @@ struct DeviceBuffer {
 std::vector<float> GemmCUBLAS(const std::vector<float>& a,
                               const std::vector<float>& b,
                               int n) {
-    std::vector<float> c(static_cast<size_t>(n) * n);
-    if (n == 0) {
-        return c;
+    if (n <= 0) {
+        return {};
     }
 
-    const size_t bytes = static_cast<size_t>(n) * n * sizeof(float);
+    const std::size_t count = static_cast<std::size_t>(n) * n;
+    CublasContext& ctx = CublasContext::Get();
+    cudaStream_t stream = ctx.Stream();
 
-    static cublasHandle_t handle = []() {
-        cublasHandle_t h = nullptr;
-        cublasStatus_t st = cublasCreate(&h);
-        if (st != CUBLAS_STATUS_SUCCESS) {
-            ThrowCublasError("cublasCreate failed", st);
-        }
-        return h;
-    }();
+    float* dev_a = ctx.Workspace(count);
+    float* dev_b = dev_a + count;
+    float* dev_c = dev_b + count;
 
-    static DeviceBuffer buf_a, buf_b, buf_c;
-    buf_a.grow(bytes);
-    buf_b.grow(bytes);
-    buf_c.grow(bytes);
+    cublasSetVectorAsync(static_cast<int>(count), sizeof(float), a.data(), 1, dev_a, 1, stream);
+    cublasSetVectorAsync(static_cast<int>(count), sizeof(float), b.data(), 1, dev_b, 1, stream);
 
-    cudaError_t err;
+    // cuBLAS is column-major: a row-major matrix read by columns is its transpose.
+    // C = A * B  <=>  C^T = B^T * A^T, so passing B first gives C^T in column-major,
+    // which is exactly C in row-major. No explicit transpose is needed.
+    const float one = 1.0f;
+    const float zero = 0.0f;
+    cublasSgemm(ctx.Handle(), CUBLAS_OP_N, CUBLAS_OP_N,
+                n, n, n,
+                &one,
+                dev_b, n,
+                dev_a, n,
+                &zero,
+                dev_c, n);
 
-    err = cudaMemcpyAsync(buf_a.ptr, a.data(), bytes,
-                          cudaMemcpyHostToDevice);
-    if (err != cudaSuccess) ThrowCudaError("memcpy a H2D failed", err);
+    // The host buffer is allocated (and zero-filled) while the GPU runs the GEMM.
+    std::vector<float> result(count);
 
-    err = cudaMemcpyAsync(buf_b.ptr, b.data(), bytes,
-                          cudaMemcpyHostToDevice);
-    if (err != cudaSuccess) ThrowCudaError("memcpy b H2D failed", err);
-
-    const float alpha = 1.0f;
-    const float beta = 0.0f;
-
-    cublasStatus_t st = cublasSgemm(
-        handle,
-        CUBLAS_OP_T, CUBLAS_OP_T,
-        n, n, n,
-        &alpha,
-        buf_a.ptr, n,
-        buf_b.ptr, n,
-        &beta,
-        buf_c.ptr, n);
-    if (st != CUBLAS_STATUS_SUCCESS) {
-        ThrowCublasError("cublasSgemm failed", st);
-    }
-
-    err = cudaMemcpyAsync(c.data(), buf_c.ptr, bytes,
-                          cudaMemcpyDeviceToHost);
-    if (err != cudaSuccess) ThrowCudaError("memcpy c D2H failed", err);
-
-    err = cudaDeviceSynchronize();
-    if (err != cudaSuccess) ThrowCudaError("sync failed", err);
-
-    return c;
+    cublasGetVectorAsync(static_cast<int>(count), sizeof(float), dev_c, 1, result.data(), 1, stream);
+    cudaStreamSynchronize(stream);
+    return result;
 }
