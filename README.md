@@ -885,6 +885,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE3|rastvorov_kirill|0.0360|5|
 |3823B1PE4|remizov_kirill|0.0360|6|
 |3823B1FI2|smyshlaev_aleksandr|0.0361|7|
+|3823B1PE3|tochilin_evgeniy|0.0361|23|
 |3823B1PE2|yakimov_ilya|0.0362|18|
 |3823B1PE1|otcheskov_semyon|0.0363|4|
 |3823B1PE3|dergachev_arseniy|0.0363|1|
@@ -1350,29 +1351,29 @@ Passed: 18
 ## 3823B1PE3
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE3|Kamalagin_artem|**8/8**|**258**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**308**|
-|3823B1PE3|balchunayte_zlata|**8/8**|**324**|
-|3823B1PE3|batkov_filipp|**8/8**|**366**|
+|3823B1PE3|Kamalagin_artem|**8/8**|**257**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**307**|
+|3823B1PE3|balchunayte_zlata|**8/8**|**323**|
+|3823B1PE3|batkov_filipp|**8/8**|**365**|
 |3823B1PE3|bortsova_angelina|**8/8**|**429**|
-|3823B1PE3|borunov_vladislav|7/8|345|
+|3823B1PE3|borunov_vladislav|7/8|344|
 |3823B1PE3|buzulukski_danila|**8/8**|**300**|
-|3823B1PE3|dergachev_arseniy|**8/8**|**457**|
-|3823B1PE3|dorogin_vadim|**8/8**|**260**|
+|3823B1PE3|dergachev_arseniy|**8/8**|**456**|
+|3823B1PE3|dorogin_vadim|**8/8**|**259**|
 |3823B1PE3|ermakov_alexei|**8/8**|**444**|
 |3823B1PE3|kopylov_danila|**8/8**|**343**|
-|3823B1PE3|korolev_kuzma|**8/8**|**355**|
+|3823B1PE3|korolev_kuzma|**8/8**|**354**|
 |3823B1PE3|marin_lev|**8/8**|**435**|
-|3823B1PE3|pankov_andrey|**8/8**|**276**|
-|3823B1PE3|paramonov_leonid|**8/8**|**293**|
-|3823B1PE3|peterson_roman|**8/8**|**256**|
+|3823B1PE3|pankov_andrey|**8/8**|**275**|
+|3823B1PE3|paramonov_leonid|**8/8**|**292**|
+|3823B1PE3|peterson_roman|**8/8**|**255**|
 |3823B1PE3|rastvorov_kirill|**8/8**|**446**|
 |3823B1PE3|salykina_alena|7/8|297|
-|3823B1PE3|samoylenko_ilya|**8/8**|**291**|
+|3823B1PE3|samoylenko_ilya|**8/8**|**290**|
 |3823B1PE3|shemetov_daniil|**8/8**|**358**|
 |3823B1PE3|shkenev_ilya|**8/8**|**339**|
-|3823B1PE3|smetanin_dmitriy|**8/8**|**301**|
-|3823B1PE3|tochilin_evgeniy|4/8|121|
+|3823B1PE3|smetanin_dmitriy|**8/8**|**300**|
+|3823B1PE3|tochilin_evgeniy|5/8|154|
 
 Passed: 20
 
