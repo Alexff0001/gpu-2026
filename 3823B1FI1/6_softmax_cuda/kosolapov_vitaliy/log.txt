@@ -1,0 +1,5 @@
+/home/crazyproger/sandbox/gpu-2026/3823B1FI1/6_softmax_cuda/kosolapov_vitaliy/softmax_cuda.cu(68): error: identifier "CUDART_INF_F" is undefined
+          float local_max = -CUDART_INF_F;
+                             ^
+
+1 error detected in the compilation of "/home/crazyproger/sandbox/gpu-2026/3823B1FI1/6_softmax_cuda/kosolapov_vitaliy/softmax_cuda.cu".
