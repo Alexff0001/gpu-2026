@@ -1,42 +1,52 @@
 #include "gemm_cublas.h"
-#include <cuda_runtime.h>
+
 #include <cublas_v2.h>
+#include <cuda_runtime.h>
 
 std::vector<float> GemmCUBLAS(const std::vector<float>& a,
                               const std::vector<float>& b,
                               int n) {
-    std::vector<float> c(n * n, 0.0f);
+  if (n <= 0) {
+    return {};
+  }
 
-    float *d_a = nullptr, *d_b = nullptr, *d_c = nullptr;
+  const size_t elements = static_cast<size_t>(n) * static_cast<size_t>(n);
+  const size_t bytes = elements * sizeof(float);
 
-    cudaMalloc(&d_a, n * n * sizeof(float));
-    cudaMalloc(&d_b, n * n * sizeof(float));
-    cudaMalloc(&d_c, n * n * sizeof(float));
+  float* d_a = nullptr;
+  float* d_b = nullptr;
+  float* d_c = nullptr;
 
-    cudaMemcpy(d_a, a.data(), n * n * sizeof(float), cudaMemcpyHostToDevice);
-    cudaMemcpy(d_b, b.data(), n * n * sizeof(float), cudaMemcpyHostToDevice);
+  cudaMalloc(&d_a, bytes);
+  cudaMalloc(&d_b, bytes);
+  cudaMalloc(&d_c, bytes);
 
-    cublasHandle_t handle;
-    cublasCreate(&handle);
+  cudaMemcpy(d_a, a.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(d_b, b.data(), bytes, cudaMemcpyHostToDevice);
 
-    const float alpha = 1.0f;
-    const float beta = 0.0f;
+  cublasHandle_t handle;
+  cublasCreate(&handle);
 
-    cublasSgemm(handle,
-                CUBLAS_OP_N, CUBLAS_OP_N,
-                n, n, n,
-                &alpha,
-                d_b, n,
-                d_a, n,
-                &beta,
-                d_c, n);
+  const float alpha = 1.0f;
+  const float beta = 0.0f;
 
-    cudaMemcpy(c.data(), d_c, n * n * sizeof(float), cudaMemcpyDeviceToHost);
+  cublasSgemm(handle,
+              CUBLAS_OP_N, CUBLAS_OP_N,
+              n, n, n,
+              &alpha,
+              d_b, n,
+              d_a, n,
+              &beta,
+              d_c, n);
 
-    cublasDestroy(handle);
-    cudaFree(d_a);
-    cudaFree(d_b);
-    cudaFree(d_c);
+  std::vector<float> c(elements);
 
-    return c;
+  cudaMemcpy(c.data(), d_c, bytes, cudaMemcpyDeviceToHost);
+
+  cublasDestroy(handle);
+  cudaFree(d_a);
+  cudaFree(d_b);
+  cudaFree(d_c);
+
+  return c;
 }
