@@ -1,87 +1,85 @@
 #include "gelu_cuda.h"
+
 #include <cuda_runtime.h>
-#include <cmath>
+
+#include <cstddef>
 #include <stdexcept>
-#include <string>
 
-#define CUDA_CHECK(call) \
-    do { \
-        cudaError_t error = (call); \
-        if (error != cudaSuccess) { \
-            throw std::runtime_error(cudaGetErrorString(error)); \
-        } \
-    } while (0)
+namespace {
 
-__global__ void gelu_kernel(
-    const float* input,
-    float* output,
-    int size
-) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-
-    if (i < size) {
-        float x = input[i];
-        float z = 0.7978845608f * (x + 0.044715f * x * x * x);
-
-        output[i] = 0.5f * x * (1.0f + tanhf(z));
+void Check(cudaError_t status) {
+    if (status != cudaSuccess) {
+        throw std::runtime_error(cudaGetErrorString(status));
     }
 }
 
+struct DeviceBuffer {
+    float* data = nullptr;
+    std::size_t capacity = 0;
+    int device = -1;
+
+    ~DeviceBuffer() {
+        if (data) {
+            cudaFree(data);
+        }
+    }
+
+    void Reserve(std::size_t count) {
+        int current;
+        Check(cudaGetDevice(&current));
+        if (device == current && count <= capacity) {
+            return;
+        }
+        if (data) {
+            Check(cudaFree(data));
+            data = nullptr;
+            capacity = 0;
+        }
+        Check(cudaMalloc(&data, count * sizeof(float)));
+        device = current;
+        capacity = count;
+    }
+};
+
+__device__ float Gelu(float x) {
+    constexpr float linear = 1.5957691216f;
+    const float z = x * fmaf(linear * 0.044715f, x * x, linear);
+    const float e = __expf(-fabsf(z));
+    return x * __fdividef(x < 0.0f ? e : 1.0f, 1.0f + e);
+}
+
+__global__ void GeluKernel(float* data, std::size_t count) {
+    const std::size_t i = (std::size_t{blockIdx.x} * blockDim.x + threadIdx.x) * 4;
+    if (i + 4 <= count) {
+        auto* values = reinterpret_cast<float4*>(data);
+        const float4 x = values[i / 4];
+        values[i / 4] = make_float4(Gelu(x.x), Gelu(x.y), Gelu(x.z), Gelu(x.w));
+    } else {
+        for (std::size_t j = i; j < count; ++j) {
+            data[j] = Gelu(data[j]);
+        }
+    }
+}
+
+}
+
 std::vector<float> GeluCUDA(const std::vector<float>& input) {
-    int size = static_cast<int>(input.size());
-    std::vector<float> output(size);
-
-    if (size == 0) {
-        return output;
+    const std::size_t count = input.size();
+    if (count == 0) {
+        return {};
     }
 
-    size_t bytes = size * sizeof(float);
+    thread_local DeviceBuffer buffer;
+    buffer.Reserve(count);
+    const std::size_t bytes = count * sizeof(float);
+    Check(cudaMemcpy(buffer.data, input.data(), bytes, cudaMemcpyHostToDevice));
 
-    float* d_input = nullptr;
-    float* d_output = nullptr;
+    constexpr unsigned threads = 256;
+    const auto blocks = static_cast<unsigned>((count + 4 * threads - 1) / (4 * threads));
+    GeluKernel<<<blocks, threads>>>(buffer.data, count);
+    Check(cudaGetLastError());
 
-    CUDA_CHECK(cudaMalloc(&d_input, bytes));
-
-    try {
-        CUDA_CHECK(cudaMalloc(&d_output, bytes));
-
-        CUDA_CHECK(cudaMemcpy(
-            d_input,
-            input.data(),
-            bytes,
-            cudaMemcpyHostToDevice
-        ));
-
-        int threadsPerBlock = 256;
-        int blocksPerGrid = (size + threadsPerBlock - 1) / threadsPerBlock;
-
-        gelu_kernel<<<blocksPerGrid, threadsPerBlock>>>(
-            d_input,
-            d_output,
-            size
-        );
-
-        CUDA_CHECK(cudaGetLastError());
-        CUDA_CHECK(cudaDeviceSynchronize());
-
-        CUDA_CHECK(cudaMemcpy(
-            output.data(),
-            d_output,
-            bytes,
-            cudaMemcpyDeviceToHost
-        ));
-
-        CUDA_CHECK(cudaFree(d_output));
-        d_output = nullptr;
-
-        CUDA_CHECK(cudaFree(d_input));
-        d_input = nullptr;
-    }
-    catch (...) {
-        if (d_output != nullptr) cudaFree(d_output);
-        if (d_input != nullptr) cudaFree(d_input);
-        throw;
-    }
-
+    std::vector<float> output(count);
+    Check(cudaMemcpy(output.data(), buffer.data, bytes, cudaMemcpyDeviceToHost));
     return output;
 }
