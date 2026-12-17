@@ -1,4 +1,0 @@
-/home/crazyproger/sandbox/gpu-2026/3823B1PE4/8_gelu_ocl/artyushkina_yulia/gelu_ocl.cpp: In function ‘std::vector<float> GeluOCL(const std::vector<float>&, int)’:
-/home/crazyproger/sandbox/gpu-2026/3823B1PE4/8_gelu_ocl/artyushkina_yulia/gelu_ocl.cpp:142:76: error: lvalue required as unary ‘&’ operand
-  142 |     ok_cl(clSetKernelArg(state->kernel(), 0, sizeof(cl_mem), &state->buffer()),
-      |                                                               ~~~~~~~~~~~~~^~
