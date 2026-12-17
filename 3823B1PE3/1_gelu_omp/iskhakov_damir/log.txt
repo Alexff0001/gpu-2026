@@ -1,0 +1,5 @@
+/home/crazyproger/sandbox/gpu-2026/3823B1PE3/1_gelu_omp/iskhakov_damir/gelu_omp.cpp: In function ‘std::vector<float> GeluOMP(const std::vector<float>&)’:
+/home/crazyproger/sandbox/gpu-2026/3823B1PE3/1_gelu_omp/iskhakov_damir/gelu_omp.cpp:18:42: error: ‘expf’ is not a member of ‘std’; did you mean ‘exp2f’?
+   18 |         result[i] = value / (1.0f + std::expf(-2.0f * tanhArgument));
+      |                                          ^~~~
+      |                                          exp2f

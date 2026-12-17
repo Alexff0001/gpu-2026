@@ -526,6 +526,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE3|shkenev_ilya|0.5046|11|
 |3823B1PE3|paramonov_leonid|0.5106|12|
 |**REF**|**REF**|**0.5440**|**-**|
+|3823B1PE3|iskhakov_damir|BUILD FAILED|-|
 |3823B1PE4|kaur_alexander|BUILD FAILED|-|
 
 ## 2_gelu_cuda (134217728 elements)
