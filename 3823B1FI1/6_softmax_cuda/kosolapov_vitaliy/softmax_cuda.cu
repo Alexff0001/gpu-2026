@@ -160,7 +160,7 @@ std::vector<float> SoftmaxCUDA(const std::vector<float>& input, int row_count) {
         "cudaMemcpy(input H2D)");
 
     const unsigned int threads = ChooseBlockSize(row_size);
-    SoftmaxRowsKernel << <static_cast<unsigned int>(row_count), threads >> > (
+    SoftmaxRowsKernel <<<static_cast<unsigned int>(row_count), threads >>> (
         device_input.get(), device_output.get(), row_size);
     CheckCuda(cudaGetLastError(), "SoftmaxRowsKernel launch");
     CheckCuda(
