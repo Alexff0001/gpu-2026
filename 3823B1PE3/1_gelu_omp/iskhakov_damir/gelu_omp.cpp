@@ -1,21 +1,31 @@
 #include "gelu_omp.h"
+
 #include <cmath>
 #include <cstddef>
 
-std::vector<float> GeluOMP(const std::vector<float>& input) {
-    const std::size_t elementCount = input.size();
-    std::vector<float> result(elementCount);
+namespace {
 
+inline float GeluElement(float value) {
     constexpr float kSqrtTwoOverPi = 0.7978845608028654f;
-    constexpr float kCubicCoeff    = 0.044715f;
+    constexpr float kCubicCoefficient = 0.044715f;
 
-    #pragma omp parallel for
-    for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(elementCount); ++i) {
-        const float value = input[i];
+    const float transformed =
+        kSqrtTwoOverPi * (value + kCubicCoefficient * value * value * value);
 
-        const float tanhArgument = kSqrtTwoOverPi * (value + kCubicCoeff * value * value * value);
+    return value / (1.0f + std::exp(-2.0f * transformed));
+}
 
-        result[i] = value / (1.0f + std::expf(-2.0f * tanhArgument));
+} // namespace
+
+std::vector<float> GeluOMP(const std::vector<float>& input) {
+    std::vector<float> output(input.size());
+
+    const std::ptrdiff_t count = static_cast<std::ptrdiff_t>(input.size());
+
+    #pragma omp parallel for simd schedule(static)
+    for (std::ptrdiff_t i = 0; i < count; ++i) {
+        output[i] = GeluElement(input[i]);
     }
-    return result;
+
+    return output;
 }
