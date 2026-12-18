@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -26,7 +27,7 @@ void CheckCudaError(cudaError_t error, const char* operation) {
 }
 
 __device__ __forceinline__ float FastExp(float exponent) {
-    return __expf(exponent);
+    return expf(exponent);
 }
 
 struct RunningMaxSum {
@@ -46,8 +47,9 @@ __device__ __forceinline__ RunningMaxSum Combine(RunningMaxSum left,
 
 __device__ __forceinline__ RunningMaxSum WarpReduce(RunningMaxSum value) {
     for (int offset = 16; offset > 0; offset >>= 1) {
-        const RunningMaxSum neighbor{__shfl_down_sync(0xffffffffu, value.maximum, offset),
-                                     __shfl_down_sync(0xffffffffu, value.sum, offset)};
+        const RunningMaxSum neighbor{
+            __shfl_down_sync(0xffffffffu, value.maximum, offset),
+            __shfl_down_sync(0xffffffffu, value.sum, offset)};
         value = Combine(value, neighbor);
     }
     return value;
@@ -169,10 +171,17 @@ struct StreamSlot {
     std::size_t pendingOffset = 0;
     std::size_t pendingSize = 0;
     bool busy = false;
+
+    void ResetPending() {
+        busy = false;
+        pendingOffset = 0;
+        pendingSize = 0;
+    }
 };
 
 StreamSlot slots[kNumStreams];
 std::size_t slotCapacity = 0;
+std::mutex slotsMutex;
 
 void EnsureSlots(std::size_t chunkElements) {
     if (slotCapacity >= chunkElements) return;
@@ -185,6 +194,13 @@ void EnsureSlots(std::size_t chunkElements) {
             cudaFree(slot.deviceOutput);
             cudaFreeHost(slot.pinnedInput);
             cudaFreeHost(slot.pinnedOutput);
+            slot.deviceInput = nullptr;
+            slot.deviceOutput = nullptr;
+            slot.pinnedInput = nullptr;
+            slot.pinnedOutput = nullptr;
+            slot.stream = nullptr;
+            slot.deviceToHostDone = nullptr;
+            slot.ResetPending();
         }
     }
     slotCapacity = chunkElements;
@@ -202,12 +218,23 @@ void EnsureSlots(std::size_t chunkElements) {
                                       chunkElements * sizeof(float)),
                        "cudaMallocHost(pinnedOutput)");
         CheckCudaError(cudaStreamCreate(&slot.stream), "cudaStreamCreate");
-        CheckCudaError(cudaEventCreate(&slot.deviceToHostDone),
+        CheckCudaError(cudaEventCreateWithFlags(
+                           &slot.deviceToHostDone, cudaEventDisableTiming),
                        "cudaEventCreate");
+        slot.ResetPending();
     }
 }
 
-} // namespace
+struct SlotStateGuard {
+    ~SlotStateGuard() {
+        for (StreamSlot& slot : slots) {
+            slot.ResetPending();
+        }
+        cudaDeviceSynchronize();
+    }
+};
+
+}  // namespace
 
 std::vector<float> SoftmaxCUDA(const std::vector<float>& input,
                                int row_count) {
@@ -220,9 +247,9 @@ std::vector<float> SoftmaxCUDA(const std::vector<float>& input,
         return {};
     }
 
-    const bool useVectorizedKernel =
-        rowSize % 4 == 0 &&
-        (reinterpret_cast<std::uintptr_t>(input.data()) & 15u) == 0;
+    const bool useVectorizedKernel = rowSize % 4 == 0;
+
+    std::lock_guard<std::mutex> lock(slotsMutex);
 
     std::size_t rowsPerChunk =
         std::max<std::size_t>(1, kChunkTargetElements / rowSize);
@@ -232,6 +259,8 @@ std::vector<float> SoftmaxCUDA(const std::vector<float>& input,
 
     EnsureSlots(chunkElements);
     std::vector<float> result(elementCount);
+
+    SlotStateGuard stateGuard;
 
     const float* source = input.data();
     float* destination = result.data();
@@ -246,7 +275,7 @@ std::vector<float> SoftmaxCUDA(const std::vector<float>& input,
                            "cudaEventSynchronize");
             std::memcpy(destination + slot.pendingOffset, slot.pinnedOutput,
                         slot.pendingSize * sizeof(float));
-            slot.busy = false;
+            slot.ResetPending();
         }
 
         const std::size_t chunkElementCount =
@@ -289,7 +318,7 @@ std::vector<float> SoftmaxCUDA(const std::vector<float>& input,
                            "cudaEventSynchronize");
             std::memcpy(destination + slot.pendingOffset, slot.pinnedOutput,
                         slot.pendingSize * sizeof(float));
-            slot.busy = false;
+            slot.ResetPending();
         }
     }
     return result;
