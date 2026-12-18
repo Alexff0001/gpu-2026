@@ -1,0 +1,25 @@
+In file included from /usr/include/CL/cl.h:20,
+                 from /home/crazyproger/sandbox/gpu-2026/3823B1FI1/8_gelu_ocl/shelenkova_mariya/gelu_ocl.cpp:3:
+/usr/include/CL/cl_version.h:22:104: note: ‘#pragma message: cl_version.h: CL_TARGET_OPENCL_VERSION is not defined. Defaulting to 300 (OpenCL 3.0)’
+   22 | #pragma message("cl_version.h: CL_TARGET_OPENCL_VERSION is not defined. Defaulting to 300 (OpenCL 3.0)")
+      |                                                                                                        ^
+/home/crazyproger/sandbox/gpu-2026/3823B1FI1/8_gelu_ocl/shelenkova_mariya/gelu_ocl.cpp: In constructor ‘{anonymous}::OpenCLState::OpenCLState(int)’:
+/home/crazyproger/sandbox/gpu-2026/3823B1FI1/8_gelu_ocl/shelenkova_mariya/gelu_ocl.cpp:86:57: error: invalid conversion from ‘const char* const*’ to ‘const char**’ [-fpermissive]
+   86 |         program = clCreateProgramWithSource(context, 1, &kernel_source,
+      |                                                         ^~~~~~~~~~~~~~
+      |                                                         |
+      |                                                         const char* const*
+In file included from /home/crazyproger/sandbox/gpu-2026/3823B1FI1/8_gelu_ocl/shelenkova_mariya/gelu_ocl.cpp:3:
+/usr/include/CL/cl.h:1235:45: note:   initializing argument 3 of ‘_cl_program* clCreateProgramWithSource(cl_context, cl_uint, const char**, const size_t*, cl_int*)’
+ 1235 |                           const char **     strings,
+      |                           ~~~~~~~~~~~~~~~~~~^~~~~~~
+/home/crazyproger/sandbox/gpu-2026/3823B1FI1/8_gelu_ocl/shelenkova_mariya/gelu_ocl.cpp: In function ‘std::vector<float> GeluOCL(const std::vector<float>&, int)’:
+/home/crazyproger/sandbox/gpu-2026/3823B1FI1/8_gelu_ocl/shelenkova_mariya/gelu_ocl.cpp:145:50: warning: ‘_cl_command_queue* clCreateCommandQueue(cl_context, cl_device_id, cl_command_queue_properties, cl_int*)’ is deprecated [-Wdeprecated-declarations]
+  145 |     cl_command_queue queue = clCreateCommandQueue(state.context, state.device,
+      |                              ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  146 |                                                    0, &err);
+      |                                                    ~~~~~~~~
+In file included from /home/crazyproger/sandbox/gpu-2026/3823B1FI1/8_gelu_ocl/shelenkova_mariya/gelu_ocl.cpp:3:
+/usr/include/CL/cl.h:1906:1: note: declared here
+ 1906 | clCreateCommandQueue(cl_context                     context,
+      | ^~~~~~~~~~~~~~~~~~~~

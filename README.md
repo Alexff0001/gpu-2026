@@ -1300,6 +1300,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE3|salykina_alena|TOO SLOW|-|
 |3823B1PE1|makoveeva_sofia|BUILD FAILED|-|
 |3823B1PE1|likhanov_matvey|BUILD FAILED|-|
+|3823B1FI1|shelenkova_mariya|BUILD FAILED|-|
 |3823B1PE4|sokolov_kirill|TEST FAILED|-|
 
 # Tasks Done
