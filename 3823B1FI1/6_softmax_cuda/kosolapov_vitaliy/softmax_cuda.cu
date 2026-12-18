@@ -3,6 +3,7 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -65,7 +66,7 @@ namespace {
 
         const std::size_t row = static_cast<std::size_t>(blockIdx.x);
         const std::size_t row_offset = row * row_size;
-        float local_max = -CUDART_INF_F;
+        float local_max = -INFINITY;
         for (std::size_t col = tid; col < row_size; col += blockDim.x) {
             local_max = fmaxf(local_max, input[row_offset + col]);
         }
@@ -77,7 +78,7 @@ namespace {
         __syncthreads();
 
         if (warp == 0) {
-            float value = (lane < warp_count) ? warp_values[lane] : -CUDART_INF_F;
+            float value = (lane < warp_count) ? warp_values[lane] : -INFINITY;
             value = WarpReduceMax(value);
             if (lane == 0) {
                 warp_values[0] = value;
