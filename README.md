@@ -918,6 +918,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1FI1|shelenkova_mariya|0.0368|6|
 |3823B1PE4|imanov_sabutay|0.0368|13|
 |3823B1PE4|safronov_maksim|0.0369|15|
+|3823B1PE3|;uchninkov_evgeniy|0.0369|25|
 |3823B1PE1|rusakova_aleksandra|0.0370|2|
 |3823B1PE3|batkov_filipp|0.0370|8|
 |3823B1PE2|alekseev_artemi|0.0373|16|
@@ -1396,16 +1397,16 @@ Passed: 19
 ## 3823B1PE3
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE3|;uchninkov_evgeniy|1/8|29|
-|3823B1PE3|Kamalagin_artem|**8/8**|**248**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**296**|
-|3823B1PE3|balchunayte_zlata|**8/8**|**316**|
-|3823B1PE3|batkov_filipp|**8/8**|**357**|
+|3823B1PE3|;uchninkov_evgeniy|2/8|56|
+|3823B1PE3|Kamalagin_artem|**8/8**|**247**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**295**|
+|3823B1PE3|balchunayte_zlata|**8/8**|**315**|
+|3823B1PE3|batkov_filipp|**8/8**|**356**|
 |3823B1PE3|bortsova_angelina|**8/8**|**422**|
-|3823B1PE3|borunov_vladislav|**8/8**|**384**|
+|3823B1PE3|borunov_vladislav|**8/8**|**383**|
 |3823B1PE3|buzulukski_danila|**8/8**|**294**|
 |3823B1PE3|dergachev_arseniy|**8/8**|**452**|
-|3823B1PE3|dorogin_vadim|**8/8**|**248**|
+|3823B1PE3|dorogin_vadim|**8/8**|**247**|
 |3823B1PE3|ermakov_alexei|**8/8**|**440**|
 |3823B1PE3|iskhakov_damir|5/8|165|
 |3823B1PE3|kopylov_danila|**8/8**|**342**|
@@ -1413,15 +1414,15 @@ Passed: 19
 |3823B1PE3|luchnikov_evgenii|1/8|27|
 |3823B1PE3|luchnikov_evgeniy|1/8|16|
 |3823B1PE3|marin_lev|**8/8**|**430**|
-|3823B1PE3|pankov_andrey|**8/8**|**264**|
-|3823B1PE3|paramonov_leonid|**8/8**|**282**|
-|3823B1PE3|peterson_roman|**8/8**|**244**|
+|3823B1PE3|pankov_andrey|**8/8**|**263**|
+|3823B1PE3|paramonov_leonid|**8/8**|**281**|
+|3823B1PE3|peterson_roman|**8/8**|**243**|
 |3823B1PE3|rastvorov_kirill|**8/8**|**443**|
 |3823B1PE3|salykina_alena|7/8|297|
-|3823B1PE3|samoylenko_ilya|**8/8**|**280**|
+|3823B1PE3|samoylenko_ilya|**8/8**|**279**|
 |3823B1PE3|shemetov_daniil|**8/8**|**355**|
 |3823B1PE3|shkenev_ilya|**8/8**|**331**|
-|3823B1PE3|smetanin_dmitriy|**8/8**|**290**|
+|3823B1PE3|smetanin_dmitriy|**8/8**|**289**|
 |3823B1PE3|tochilin_evgeniy|**8/8**|**249**|
 
 Passed: 22
