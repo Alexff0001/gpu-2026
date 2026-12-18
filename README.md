@@ -528,8 +528,8 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE4|safronov_maksim|0.4943|9|
 |3823B1PE3|shkenev_ilya|0.5046|11|
 |3823B1PE3|paramonov_leonid|0.5106|12|
+|3823B1PE4|kaur_alexander|0.5111|24|
 |**REF**|**REF**|**0.5440**|**-**|
-|3823B1PE4|kaur_alexander|BUILD FAILED|-|
 
 ## 2_gelu_cuda (134217728 elements)
 |Group|Name|Result|Rank|
@@ -1283,6 +1283,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE3|paramonov_leonid|0.4445|9|
 |3823B1PE3|pankov_andrey|0.4485|14|
 |3823B1PE4|klimovich_viktor|0.4490|19|
+|3823B1PE4|kaur_alexander|0.4491|22|
 |3823B1PE3|afanasyev_alexandr|0.4589|6|
 |3823B1PE2|zorin_danila_artemovich|0.4599|3|
 |3823B1PE4|sinev_timur|0.4601|7|
@@ -1291,7 +1292,6 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE4|artyushkina_yulia|0.4662|21|
 |3823B1PE3|salykina_alena|TOO SLOW|-|
 |3823B1PE1|makoveeva_sofia|BUILD FAILED|-|
-|3823B1PE4|kaur_alexander|TEST FAILED|-|
 |3823B1PE4|sokolov_kirill|TEST FAILED|-|
 
 # Tasks Done
@@ -1417,13 +1417,13 @@ Passed: 22
 ## 3823B1PE4
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE4|artyushkina_yulia|**8/8**|**261**|
+|3823B1PE4|artyushkina_yulia|**8/8**|**260**|
 |3823B1PE4|baranov_andrey|**8/8**|**320**|
 |3823B1PE4|dilshodov_adkham|**8/8**|**489**|
 |3823B1PE4|imanov_sabutay|**8/8**|**329**|
 |3823B1PE4|kamaletdinov_ramzan|**8/8**|**302**|
 |3823B1PE4|karpich_ivan|**8/8**|**435**|
-|3823B1PE4|kaur_alexander|5/8|146|
+|3823B1PE4|kaur_alexander|7/8|188|
 |3823B1PE4|klimovich_viktor|**8/8**|**256**|
 |3823B1PE4|krasavin_artem|**8/8**|**292**|
 |3823B1PE4|muhammadkhon_isram|**8/8**|**364**|
@@ -1432,7 +1432,7 @@ Passed: 22
 |3823B1PE4|remizov_kirill|**8/8**|**444**|
 |3823B1PE4|romanov_michail|**8/8**|**377**|
 |3823B1PE4|safronov_maksim|**8/8**|**349**|
-|3823B1PE4|sinev_timur|**8/8**|**282**|
+|3823B1PE4|sinev_timur|**8/8**|**281**|
 |3823B1PE4|sokolov_kirill|7/8|242|
 |3823B1PE4|solonin_vladislav|**8/8**|**232**|
 |3823B1PE4|terekhov_dmitriy|**8/8**|**356**|
