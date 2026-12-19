@@ -431,6 +431,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE2|shakirova_esenia|0.1307|15|
 |3823B1FI1|dorofeev_ivan|0.1488|4|
 |**FAST**|**FAST**|**0.1741**|**-**|
+|3823B1PE2|vlasova_arina|0.2130|21|
 |3823B1PE3|rastvorov_kirill|0.2228|7|
 |3823B1PE2|zyuzin_nikita|0.2249|9|
 |3823B1PE2|akhmetov_daniil|0.2257|10|
@@ -1409,26 +1410,27 @@ Passed: 22
 ## 3823B1PE2
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE2|akhmetov_daniil|**8/8**|**412**|
-|3823B1PE2|alekseev_artemi|**8/8**|**289**|
-|3823B1PE2|klimenko_vladislav|**8/8**|**396**|
+|3823B1PE2|akhmetov_daniil|**8/8**|**411**|
+|3823B1PE2|alekseev_artemi|**8/8**|**288**|
+|3823B1PE2|klimenko_vladislav|**8/8**|**395**|
 |3823B1PE2|klimov_mikhail|**8/8**|**350**|
-|3823B1PE2|kolotukhin_alexander|**8/8**|**398**|
-|3823B1PE2|kotelnikova_anastasia|**8/8**|**382**|
-|3823B1PE2|olesnitskiy_vladimir|**8/8**|**351**|
-|3823B1PE2|ovchinnikov_matvey|**8/8**|**398**|
-|3823B1PE2|posternak_alexey|**8/8**|**372**|
-|3823B1PE2|romanov_rodion|**8/8**|**286**|
+|3823B1PE2|kolotukhin_alexander|**8/8**|**397**|
+|3823B1PE2|kotelnikova_anastasia|**8/8**|**381**|
+|3823B1PE2|olesnitskiy_vladimir|**8/8**|**350**|
+|3823B1PE2|ovchinnikov_matvey|**8/8**|**397**|
+|3823B1PE2|posternak_alexey|**8/8**|**371**|
+|3823B1PE2|romanov_rodion|**8/8**|**285**|
 |3823B1PE2|shakirova_esenia|**8/8**|**300**|
-|3823B1PE2|sinev_artem|**8/8**|**386**|
-|3823B1PE2|tsyplakov_kirill|7/8|292|
-|3823B1PE2|vasiliev_mikhail|**8/8**|**434**|
-|3823B1PE2|viderman_aleksandra|**8/8**|**444**|
-|3823B1PE2|yakimov_ilya|**8/8**|**303**|
-|3823B1PE2|yushkova_polina|**8/8**|**292**|
-|3823B1PE2|zorin_danila_artemovich|**8/8**|**368**|
-|3823B1PE2|zyazeva_svetlana|**8/8**|**326**|
-|3823B1PE2|zyuzin_nikita|**8/8**|**395**|
+|3823B1PE2|sinev_artem|**8/8**|**385**|
+|3823B1PE2|tsyplakov_kirill|7/8|291|
+|3823B1PE2|vasiliev_mikhail|**8/8**|**433**|
+|3823B1PE2|viderman_aleksandra|**8/8**|**443**|
+|3823B1PE2|vlasova_arina|1/8|42|
+|3823B1PE2|yakimov_ilya|**8/8**|**302**|
+|3823B1PE2|yushkova_polina|**8/8**|**291**|
+|3823B1PE2|zorin_danila_artemovich|**8/8**|**367**|
+|3823B1PE2|zyazeva_svetlana|**8/8**|**325**|
+|3823B1PE2|zyuzin_nikita|**8/8**|**394**|
 
 Passed: 19
 
