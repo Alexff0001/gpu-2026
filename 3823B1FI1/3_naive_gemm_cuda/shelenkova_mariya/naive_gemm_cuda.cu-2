@@ -3,184 +3,139 @@
 #include <cuda_runtime.h>
 
 #include <cstddef>
-#include <limits>
 #include <stdexcept>
+#include <string>
 
 namespace {
 
-constexpr int kThreadsX = 32;
-constexpr int kThreadsY = 8;
-constexpr int kVectorWidth = 4;
+constexpr int BLOCK_DIM = 16;
 
-void check_cuda(cudaError_t status) {
+void checkCuda(cudaError_t status, const char* message) {
     if (status != cudaSuccess) {
-        throw std::runtime_error(cudaGetErrorString(status));
+        throw std::runtime_error(
+            std::string(message) + ": " + cudaGetErrorString(status)
+        );
     }
 }
 
-// One thread calculates four adjacent elements of one row of C.
-// Adjacent threads therefore access adjacent float4 segments of B and C.
-__global__ void gemm_float4_kernel(const float* __restrict__ a,
-                                  const float* __restrict__ b,
-                                  float* __restrict__ c,
-                                  int n) {
-    const int row = blockIdx.y * blockDim.y + threadIdx.y;
-    const int col = (blockIdx.x * blockDim.x + threadIdx.x) * kVectorWidth;
+__global__ void matrixMultiply(
+    const float* __restrict__ matrixA,
+    const float* __restrict__ matrixB,
+    float* __restrict__ result,
+    int dimension
+) {
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
 
-    if (row >= n || col + kVectorWidth > n) {
+    if (x >= dimension || y >= dimension) {
         return;
     }
 
-    const float* a_row = a + static_cast<std::size_t>(row) * n;
-    float4 sum = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+    float value = 0.0f;
 
-#pragma unroll 8
-    for (int k = 0; k < n; ++k) {
-        const float a_value = a_row[k];
-        const float4 b_values =
-            *reinterpret_cast<const float4*>(
-                b + static_cast<std::size_t>(k) * n + col);
+    for (int index = 0; index < dimension; ++index) {
+        const float left = matrixA[y * dimension + index];
+        const float right = matrixB[index * dimension + x];
 
-        sum.x = fmaf(a_value, b_values.x, sum.x);
-        sum.y = fmaf(a_value, b_values.y, sum.y);
-        sum.z = fmaf(a_value, b_values.z, sum.z);
-        sum.w = fmaf(a_value, b_values.w, sum.w);
+        value += left * right;
     }
 
-    *reinterpret_cast<float4*>(
-        c + static_cast<std::size_t>(row) * n + col) = sum;
-}
-
-// Fallback for matrix sizes smaller than four.
-__global__ void gemm_scalar_kernel(const float* __restrict__ a,
-                                   const float* __restrict__ b,
-                                   float* __restrict__ c,
-                                   int n) {
-    const int row = blockIdx.y * blockDim.y + threadIdx.y;
-    const int col = blockIdx.x * blockDim.x + threadIdx.x;
-
-    if (row >= n || col >= n) {
-        return;
-    }
-
-    const float* a_row = a + static_cast<std::size_t>(row) * n;
-    float sum = 0.0f;
-
-    for (int k = 0; k < n; ++k) {
-        sum = fmaf(a_row[k],
-                   b[static_cast<std::size_t>(k) * n + col],
-                   sum);
-    }
-
-    c[static_cast<std::size_t>(row) * n + col] = sum;
-}
-
-struct GpuBuffers {
-    float* a = nullptr;
-    float* b = nullptr;
-    float* c = nullptr;
-    std::size_t capacity = 0;
-    cudaStream_t stream = nullptr;
-
-    GpuBuffers() {
-        check_cuda(cudaStreamCreate(&stream));
-    }
-
-    ~GpuBuffers() {
-        if (a != nullptr) cudaFree(a);
-        if (b != nullptr) cudaFree(b);
-        if (c != nullptr) cudaFree(c);
-        if (stream != nullptr) cudaStreamDestroy(stream);
-    }
-
-    GpuBuffers(const GpuBuffers&) = delete;
-    GpuBuffers& operator=(const GpuBuffers&) = delete;
-
-    void grow(std::size_t required_elements) {
-        if (required_elements <= capacity) {
-            return;
-        }
-
-        // Release the previous allocation. Null pointers are safe to free.
-        check_cuda(cudaFree(a));
-        a = nullptr;
-        check_cuda(cudaFree(b));
-        b = nullptr;
-        check_cuda(cudaFree(c));
-        c = nullptr;
-        capacity = 0;
-
-        const std::size_t bytes = required_elements * sizeof(float);
-        check_cuda(cudaMalloc(reinterpret_cast<void**>(&a), bytes));
-        check_cuda(cudaMalloc(reinterpret_cast<void**>(&b), bytes));
-        check_cuda(cudaMalloc(reinterpret_cast<void**>(&c), bytes));
-
-        capacity = required_elements;
-    }
-};
-
-GpuBuffers& get_gpu_buffers() {
-    static GpuBuffers buffers;
-    return buffers;
+    result[y * dimension + x] = value;
 }
 
 } // namespace
 
-std::vector<float> NaiveGemmCUDA(const std::vector<float>& a,
-                                 const std::vector<float>& b,
-                                 int n) {
-    if (n <= 0) {
+std::vector<float> NaiveGemmCUDA(
+    const std::vector<float>& a,
+    const std::vector<float>& b,
+    int n
+) {
+    if (n < 0) {
+        throw std::invalid_argument("Matrix dimension must be non-negative");
+    }
+
+    if (n == 0) {
         return {};
     }
 
-    const std::size_t dimension = static_cast<std::size_t>(n);
-    if (dimension > std::numeric_limits<std::size_t>::max() / dimension) {
-        throw std::length_error("Matrix size is too large");
+    const std::size_t count =
+        static_cast<std::size_t>(n) * static_cast<std::size_t>(n);
+
+    if (a.size() != count || b.size() != count) {
+        throw std::invalid_argument("Input matrices have incorrect sizes");
     }
 
-    const std::size_t elements = dimension * dimension;
-    if (elements > std::numeric_limits<std::size_t>::max() / sizeof(float)) {
-        throw std::length_error("Matrix byte size is too large");
+    std::vector<float> output(count);
+
+    float* gpuA = nullptr;
+    float* gpuB = nullptr;
+    float* gpuC = nullptr;
+
+    try {
+        const std::size_t memorySize = count * sizeof(float);
+
+        checkCuda(
+            cudaMalloc(reinterpret_cast<void**>(&gpuA), memorySize),
+            "Allocation of matrix A failed"
+        );
+
+        checkCuda(
+            cudaMalloc(reinterpret_cast<void**>(&gpuB), memorySize),
+            "Allocation of matrix B failed"
+        );
+
+        checkCuda(
+            cudaMalloc(reinterpret_cast<void**>(&gpuC), memorySize),
+            "Allocation of result matrix failed"
+        );
+
+        checkCuda(
+            cudaMemcpy(gpuA, a.data(), memorySize, cudaMemcpyHostToDevice),
+            "Copying matrix A failed"
+        );
+
+        checkCuda(
+            cudaMemcpy(gpuB, b.data(), memorySize, cudaMemcpyHostToDevice),
+            "Copying matrix B failed"
+        );
+
+        const dim3 threads(BLOCK_DIM, BLOCK_DIM);
+
+        const dim3 grid(
+            (n + BLOCK_DIM - 1) / BLOCK_DIM,
+            (n + BLOCK_DIM - 1) / BLOCK_DIM
+        );
+
+        matrixMultiply<<<grid, threads>>>(gpuA, gpuB, gpuC, n);
+
+        checkCuda(cudaGetLastError(), "Kernel execution failed");
+
+        checkCuda(
+            cudaDeviceSynchronize(),
+            "CUDA synchronization failed"
+        );
+
+        checkCuda(
+            cudaMemcpy(
+                output.data(),
+                gpuC,
+                memorySize,
+                cudaMemcpyDeviceToHost
+            ),
+            "Copying result matrix failed"
+        );
+
+    } catch (...) {
+        if (gpuA != nullptr) cudaFree(gpuA);
+        if (gpuB != nullptr) cudaFree(gpuB);
+        if (gpuC != nullptr) cudaFree(gpuC);
+
+        throw;
     }
 
-    if (a.size() != elements || b.size() != elements) {
-        throw std::invalid_argument("Input matrices must both contain n * n elements");
-    }
+    cudaFree(gpuA);
+    cudaFree(gpuB);
+    cudaFree(gpuC);
 
-    const std::size_t bytes = elements * sizeof(float);
-    GpuBuffers& gpu = get_gpu_buffers();
-    gpu.grow(elements);
-
-    check_cuda(cudaMemcpyAsync(gpu.a, a.data(), bytes,
-                               cudaMemcpyHostToDevice, gpu.stream));
-    check_cuda(cudaMemcpyAsync(gpu.b, b.data(), bytes,
-                               cudaMemcpyHostToDevice, gpu.stream));
-
-    const dim3 threads(kThreadsX, kThreadsY);
-
-    if (n >= kVectorWidth) {
-        // The task guarantees power-of-two dimensions, so n is divisible by 4
-        // whenever this vectorized kernel is selected.
-        const dim3 blocks((n / kVectorWidth + kThreadsX - 1) / kThreadsX,
-                          (n + kThreadsY - 1) / kThreadsY);
-
-        gemm_float4_kernel<<<blocks, threads, 0, gpu.stream>>>(
-            gpu.a, gpu.b, gpu.c, n);
-    } else {
-        const dim3 blocks((n + kThreadsX - 1) / kThreadsX,
-                          (n + kThreadsY - 1) / kThreadsY);
-
-        gemm_scalar_kernel<<<blocks, threads, 0, gpu.stream>>>(
-            gpu.a, gpu.b, gpu.c, n);
-    }
-
-    check_cuda(cudaGetLastError());
-
-    std::vector<float> result(elements);
-
-    check_cuda(cudaMemcpyAsync(result.data(), gpu.c, bytes,
-                               cudaMemcpyDeviceToHost, gpu.stream));
-    check_cuda(cudaStreamSynchronize(gpu.stream));
-
-    return result;
+    return output;
 }
