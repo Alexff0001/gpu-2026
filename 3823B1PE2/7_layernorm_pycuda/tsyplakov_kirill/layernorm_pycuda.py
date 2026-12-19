@@ -61,7 +61,7 @@ __global__ void layernorm_kernel(
 }
 """
 
-_mod = SourceModule(_KERNEL_CODE, options=['-ccbin=/usr/bin/g++-13'])
+_mod = SourceModule(_KERNEL_CODE)
 _layernorm_kernel = _mod.get_function("layernorm_kernel")
 
 
