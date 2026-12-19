@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -15,13 +16,13 @@ namespace {
 const char kKernelSource[] = R"OCL(
 static inline float gelu_scalar(float x) {
     const float t = 1.5957691216f * x + 0.0713548163f * x * x * x;
-    return x / (1.0f + native_exp(-t));
+    return x / (1.0f + exp(-t));
 }
 
 static inline float4 gelu_vector(float4 x) {
     const float4 x2 = x * x;
     const float4 t = 1.5957691216f * x + 0.0713548163f * x * x2;
-    return x / (1.0f + native_exp(-t));
+    return x / (1.0f + exp(-t));
 }
 
 __kernel void gelu_kernel(__global const float* restrict src,
@@ -98,7 +99,7 @@ public:
         program_ = clCreateProgramWithSource(context_, 1, sources, nullptr, &code);
         Ensure(code, "clCreateProgramWithSource");
 
-        code = clBuildProgram(program_, 1, &device_, "-cl-fast-relaxed-math", nullptr, nullptr);
+        code = clBuildProgram(program_, 1, &device_, nullptr, nullptr, nullptr);
         if (code != CL_SUCCESS) {
             throw std::runtime_error("OpenCL program build failed:\n" + BuildLog(program_, device_));
         }
@@ -122,6 +123,7 @@ public:
     int platform_index() const { return platform_index_; }
 
     std::vector<float> Process(const std::vector<float>& src) {
+        std::lock_guard<std::mutex> lock(call_mutex_);
         const std::size_t count = src.size();
         const std::size_t bytes = count * sizeof(float);
         PrepareBuffers(bytes);
@@ -179,10 +181,13 @@ private:
     cl_mem in_buffer_ = nullptr;
     cl_mem out_buffer_ = nullptr;
     std::size_t capacity_ = 0;
+    std::mutex call_mutex_;
 };
 
 OclWorker& GetWorker(int platform) {
+    static std::mutex workers_mutex;
     static std::unordered_map<int, std::unique_ptr<OclWorker>> workers;
+    std::lock_guard<std::mutex> lock(workers_mutex);
     auto it = workers.find(platform);
     if (it == workers.end()) {
         it = workers.emplace(platform, std::make_unique<OclWorker>(platform)).first;
