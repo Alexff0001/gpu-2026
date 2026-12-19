@@ -1319,6 +1319,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE2|tsyplakov_kirill|0.4435|11|
 |3823B1PE3|paramonov_leonid|0.4445|9|
 |3823B1PE3|pankov_andrey|0.4485|14|
+|3823B1PE3|nazarova_kseniya|0.4487|27|
 |3823B1PE4|klimovich_viktor|0.4490|19|
 |3823B1PE4|kaur_alexander|0.4491|22|
 |3823B1PE3|afanasyev_alexandr|0.4589|6|
@@ -1425,7 +1426,7 @@ Passed: 19
 |-----|----|------|-----|
 |3823B1PE3|;uchninkov_evgeniy|2/8|55|
 |3823B1PE3|Kamalagin_artem|**8/8**|**235**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**277**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**276**|
 |3823B1PE3|balchunayte_zlata|**8/8**|**302**|
 |3823B1PE3|batkov_filipp|**8/8**|**342**|
 |3823B1PE3|bortsova_angelina|**8/8**|**415**|
@@ -1441,7 +1442,7 @@ Passed: 19
 |3823B1PE3|luchnikov_evgenii|6/8|146|
 |3823B1PE3|luchnikov_evgeniy|1/8|13|
 |3823B1PE3|marin_lev|**8/8**|**426**|
-|3823B1PE3|nazarova_kseniya|7/8|159|
+|3823B1PE3|nazarova_kseniya|**8/8**|**172**|
 |3823B1PE3|pankov_andrey|**8/8**|**250**|
 |3823B1PE3|paramonov_leonid|**8/8**|**262**|
 |3823B1PE3|peterson_roman|**8/8**|**226**|
@@ -1453,7 +1454,7 @@ Passed: 19
 |3823B1PE3|smetanin_dmitriy|**8/8**|**273**|
 |3823B1PE3|tochilin_evgeniy|**8/8**|**245**|
 
-Passed: 24
+Passed: 25
 
 ## 3823B1PE4
 |Group|Name|Passed|Score|
@@ -1485,7 +1486,7 @@ Passed: 24
 
 Passed: 22
 
-**Total Passed: 98**
+**Total Passed: 99**
 
 ---
 *Maximum Score: 512 (64 per task)*
