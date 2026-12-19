@@ -1066,6 +1066,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE3|paramonov_leonid|0.2523|9|
 |3823B1PE4|vdovin_artem|0.2523|17|
 |3823B1PE3|pankov_andrey|0.2548|15|
+|3823B1PE3|nazarova_kseniya|0.2550|26|
 |3823B1PE3|samoylenko_ilya|0.2563|12|
 |3823B1PE4|terekhov_dmitriy|0.2563|7|
 |3823B1PE3|cheremkhin_andrey|0.2576|25|
@@ -1423,15 +1424,15 @@ Passed: 19
 |-----|----|------|-----|
 |3823B1PE3|;uchninkov_evgeniy|2/8|55|
 |3823B1PE3|Kamalagin_artem|**8/8**|**236**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**279**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**278**|
 |3823B1PE3|balchunayte_zlata|**8/8**|**303**|
-|3823B1PE3|batkov_filipp|**8/8**|**344**|
+|3823B1PE3|batkov_filipp|**8/8**|**343**|
 |3823B1PE3|bortsova_angelina|**8/8**|**416**|
 |3823B1PE3|borunov_vladislav|**8/8**|**380**|
 |3823B1PE3|buzulukski_danila|**8/8**|**292**|
-|3823B1PE3|cheremkhin_andrey|**8/8**|**146**|
+|3823B1PE3|cheremkhin_andrey|**8/8**|**145**|
 |3823B1PE3|dergachev_arseniy|**8/8**|**450**|
-|3823B1PE3|dorogin_vadim|**8/8**|**234**|
+|3823B1PE3|dorogin_vadim|**8/8**|**233**|
 |3823B1PE3|ermakov_alexei|**8/8**|**436**|
 |3823B1PE3|iskhakov_damir|7/8|227|
 |3823B1PE3|kopylov_danila|**8/8**|**341**|
@@ -1439,16 +1440,16 @@ Passed: 19
 |3823B1PE3|luchnikov_evgenii|6/8|146|
 |3823B1PE3|luchnikov_evgeniy|1/8|13|
 |3823B1PE3|marin_lev|**8/8**|**427**|
-|3823B1PE3|nazarova_kseniya|5/8|111|
+|3823B1PE3|nazarova_kseniya|6/8|132|
 |3823B1PE3|pankov_andrey|**8/8**|**251**|
 |3823B1PE3|paramonov_leonid|**8/8**|**262**|
-|3823B1PE3|peterson_roman|**8/8**|**228**|
+|3823B1PE3|peterson_roman|**8/8**|**227**|
 |3823B1PE3|rastvorov_kirill|**8/8**|**441**|
 |3823B1PE3|salykina_alena|**8/8**|**338**|
-|3823B1PE3|samoylenko_ilya|**8/8**|**268**|
+|3823B1PE3|samoylenko_ilya|**8/8**|**267**|
 |3823B1PE3|shemetov_daniil|**8/8**|**353**|
 |3823B1PE3|shkenev_ilya|**8/8**|**325**|
-|3823B1PE3|smetanin_dmitriy|**8/8**|**275**|
+|3823B1PE3|smetanin_dmitriy|**8/8**|**274**|
 |3823B1PE3|tochilin_evgeniy|**8/8**|**245**|
 
 Passed: 24
