@@ -1,4 +1,0 @@
-/home/crazyproger/sandbox/gpu-2026/3823B1PE4/5_gemm_cublas/kaur_alexander/gemm_cublas.cu:1:10: fatal error: gemm_cublas.h: No such file or directory
-    1 | #include "gemm_cublas.h"
-      |          ^~~~~~~~~~~~~~~
-compilation terminated.
