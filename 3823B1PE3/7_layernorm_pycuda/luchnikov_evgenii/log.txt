@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/crazyproger/sandbox/./main.py", line 106, in <module>
+    main()
+  File "/home/crazyproger/sandbox/./main.py", line 95, in main
+    result_flat = layernorm_pycuda(input_data, gamma, beta, row_size)
+  File "/home/crazyproger/sandbox/layernorm_pycuda.py", line 264, in layernorm_pycuda
+    _YADRO_S_CASH(
+NameError: name '_YADRO_S_CASH' is not defined. Did you mean: '_YADRO_S_KASH'?
