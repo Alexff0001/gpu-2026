@@ -4,69 +4,49 @@
 #include <cstddef>
 
 namespace {
-constexpr int kStrokTayla = 32;
-constexpr int kStolbcovTayla = 64;
+
+constexpr int kRazmerTayla = 32;
 constexpr int kStrokBloka = 8;
-constexpr int kStolbcovBloka = 32;
 
-__global__ void blokovoe_gemm_yadro_32x64(const float* __restrict__ matrica_a,
-                                          const float* __restrict__ matrica_b,
-                                          float* __restrict__ matrica_c,
-                                          int razmer) {
-    __shared__ float tayl_a[kStrokTayla][kStolbcovTayla + 1];
-    __shared__ float tayl_b[kStolbcovTayla][kStrokTayla + 1];
+__global__ void blokovoe_gemm_yadro_32(const float* __restrict__ matrica_a,
+                                       const float* __restrict__ matrica_b,
+                                       float* __restrict__ matrica_c,
+                                       int razmer) {
+    __shared__ float tayl_a[kRazmerTayla][kRazmerTayla + 1];
+    __shared__ float tayl_b[kRazmerTayla][kRazmerTayla + 1];
 
-    const int tx = threadIdx.x;
-    const int ty = threadIdx.y;
+    const int tx = threadIdx.x;  // 0..31
+    const int ty = threadIdx.y;  // 0..7
 
-    const int blok_stroka = blockIdx.y * kStrokTayla;
-    const int blok_stolbec = blockIdx.x * kStolbcovTayla;
+    const int blok_stroka = blockIdx.y * kRazmerTayla;
+    const int blok_stolbec = blockIdx.x * kRazmerTayla;
+    const int stolbec = blok_stolbec + tx;
 
-    float summa[4][2];
-#pragma unroll
-    for (int i = 0; i < 4; ++i) {
-        summa[i][0] = 0.0f;
-        summa[i][1] = 0.0f;
-    }
+    float summa[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
-    const int chislo_taylov = razmer / kStolbcovTayla;
-
+    const int chislo_taylov = razmer / kRazmerTayla;
     for (int t = 0; t < chislo_taylov; ++t) {
-        const int smeshchenie_tayla = t * kStolbcovTayla;
+        const int smeshchenie_tayla = t * kRazmerTayla;
 
 #pragma unroll
         for (int i = 0; i < 4; ++i) {
             const int lokalnaya_stroka = ty + i * kStrokBloka;
-            const int globalnaya_stroka = blok_stroka + lokalnaya_stroka;
-#pragma unroll
-            for (int j = 0; j < 2; ++j) {
-                const int lokalnyy_stolbec = tx + j * kStolbcovBloka;
-                tayl_a[lokalnaya_stroka][lokalnyy_stolbec] =
-                    matrica_a[static_cast<std::size_t>(globalnaya_stroka) * razmer +
-                              (smeshchenie_tayla + lokalnyy_stolbec)];
-            }
-        }
-
-#pragma unroll
-        for (int i = 0; i < 8; ++i) {
-            const int lokalnaya_stroka_b = ty + i * kStrokBloka;
-            tayl_b[lokalnaya_stroka_b][tx] =
-                matrica_b[static_cast<std::size_t>(smeshchenie_tayla + lokalnaya_stroka_b) * razmer +
-                          (blok_stolbec + tx)];
+            tayl_a[lokalnaya_stroka][tx] =
+                matrica_a[static_cast<std::size_t>(blok_stroka + lokalnaya_stroka) * razmer +
+                          (smeshchenie_tayla + tx)];
+            tayl_b[lokalnaya_stroka][tx] =
+                matrica_b[static_cast<std::size_t>(smeshchenie_tayla + lokalnaya_stroka) * razmer +
+                          stolbec];
         }
 
         __syncthreads();
 
-#pragma unroll 8
-        for (int k = 0; k < kStolbcovTayla; ++k) {
-            const float b0 = tayl_b[k][tx];
-            const float b1 = tayl_b[k][tx + kStolbcovBloka];
-
+#pragma unroll
+        for (int k = 0; k < kRazmerTayla; ++k) {
+            const float znachenie_b = tayl_b[k][tx];
 #pragma unroll
             for (int i = 0; i < 4; ++i) {
-                const float znachenie_a = tayl_a[ty + i * kStrokBloka][k];
-                summa[i][0] = fmaf(znachenie_a, b0, summa[i][0]);
-                summa[i][1] = fmaf(znachenie_a, b1, summa[i][1]);
+                summa[i] = fmaf(tayl_a[ty + i * kStrokBloka][k], znachenie_b, summa[i]);
             }
         }
 
@@ -76,12 +56,32 @@ __global__ void blokovoe_gemm_yadro_32x64(const float* __restrict__ matrica_a,
 #pragma unroll
     for (int i = 0; i < 4; ++i) {
         const int stroka = blok_stroka + ty + i * kStrokBloka;
-#pragma unroll
-        for (int j = 0; j < 2; ++j) {
-            const int stolbec = blok_stolbec + tx + j * kStolbcovBloka;
-            matrica_c[static_cast<std::size_t>(stroka) * razmer + stolbec] = summa[i][j];
-        }
+        matrica_c[static_cast<std::size_t>(stroka) * razmer + stolbec] = summa[i];
     }
+}
+
+template <int RAZMER_TAYLA>
+__global__ void blokovoe_gemm_malenkoe_yadro(const float* __restrict__ matrica_a,
+                                             const float* __restrict__ matrica_b,
+                                             float* __restrict__ matrica_c,
+                                             int razmer) {
+    __shared__ float tayl_a[RAZMER_TAYLA][RAZMER_TAYLA + 1];
+    __shared__ float tayl_b[RAZMER_TAYLA][RAZMER_TAYLA + 1];
+
+    const int tx = threadIdx.x;
+    const int ty = threadIdx.y;
+
+    tayl_a[ty][tx] = matrica_a[ty * razmer + tx];
+    tayl_b[ty][tx] = matrica_b[ty * razmer + tx];
+    __syncthreads();
+
+    float summa = 0.0f;
+#pragma unroll
+    for (int k = 0; k < RAZMER_TAYLA; ++k) {
+        summa = fmaf(tayl_a[ty][k], tayl_b[k][tx], summa);
+    }
+
+    matrica_c[ty * razmer + tx] = summa;
 }
 
 class BuferUstroystva {
@@ -129,10 +129,25 @@ std::vector<float> BlockGemmCUDA(const std::vector<float>& a,
     cudaMemcpyAsync(b_ustroystvo, b.data(), razmer_matricy_bayt,
                     cudaMemcpyHostToDevice, 0);
 
-    if (n >= kStolbcovTayla) {
-        const dim3 blok(kStolbcovBloka, kStrokBloka);
-        const dim3 setka(n / kStolbcovTayla, n / kStrokTayla);
-        blokovoe_gemm_yadro_32x64<<<setka, blok, 0, 0>>>(
+    if (n >= kRazmerTayla) {
+        const dim3 blok(kRazmerTayla, kStrokBloka);  // 32 x 8
+        const dim3 setka(n / kRazmerTayla, n / kRazmerTayla);
+        blokovoe_gemm_yadro_32<<<setka, blok, 0, 0>>>(
+            a_ustroystvo, b_ustroystvo, c_ustroystvo, n);
+    } else if (n == 16) {
+        blokovoe_gemm_malenkoe_yadro<16><<<1, dim3(16, 16), 0, 0>>>(
+            a_ustroystvo, b_ustroystvo, c_ustroystvo, n);
+    } else if (n == 8) {
+        blokovoe_gemm_malenkoe_yadro<8><<<1, dim3(8, 8), 0, 0>>>(
+            a_ustroystvo, b_ustroystvo, c_ustroystvo, n);
+    } else if (n == 4) {
+        blokovoe_gemm_malenkoe_yadro<4><<<1, dim3(4, 4), 0, 0>>>(
+            a_ustroystvo, b_ustroystvo, c_ustroystvo, n);
+    } else if (n == 2) {
+        blokovoe_gemm_malenkoe_yadro<2><<<1, dim3(2, 2), 0, 0>>>(
+            a_ustroystvo, b_ustroystvo, c_ustroystvo, n);
+    } else {
+        blokovoe_gemm_malenkoe_yadro<1><<<1, dim3(1, 1), 0, 0>>>(
             a_ustroystvo, b_ustroystvo, c_ustroystvo, n);
     }
 
