@@ -3,205 +3,213 @@
 #include <cuda_runtime.h>
 
 #include <cstddef>
+#include <limits>
+#include <mutex>
 #include <stdexcept>
 #include <string>
+#include <vector>
+
+namespace {
 
 #define CUDA_CHECK(call)                                                        \
     do {                                                                        \
-        cudaError_t err_ = (call);                                              \
-        if (err_ != cudaSuccess) {                                              \
-            throw std::runtime_error(std::string("CUDA error: ") +              \
-                                     cudaGetErrorString(err_));                 \
+        const cudaError_t error__ = (call);                                     \
+        if (error__ != cudaSuccess) {                                           \
+            throw std::runtime_error(std::string("CUDA error in ") + #call +    \
+                                     ": " + cudaGetErrorString(error__));        \
         }                                                                       \
     } while (0)
-
-namespace {
-__device__ __forceinline__ void Fma4(float4& acc, float a, const float4& b) {
-    acc.x = fmaf(a, b.x, acc.x);
-    acc.y = fmaf(a, b.y, acc.y);
-    acc.z = fmaf(a, b.z, acc.z);
-    acc.w = fmaf(a, b.w, acc.w);
-}
-
-__global__ void GemmKernel4x4(const float* __restrict__ a,
-                              const float* __restrict__ b,
-                              float* __restrict__ c,
-                              int n, int rows) {
+__global__ void GemmNaive4Columns(const float* __restrict__ a,
+                                 const float* __restrict__ b,
+                                 float* __restrict__ c,
+                                 int n)
+{
+    const int row = blockIdx.y * blockDim.y + threadIdx.y;
     const int col4 = blockIdx.x * blockDim.x + threadIdx.x;
-    const int row4 = blockIdx.y * blockDim.y + threadIdx.y;
-    const int n4 = n >> 2;
-    const int i0 = row4 * 4;
-    if (col4 >= n4 || i0 >= rows) return;
+    const int col = col4 * 4;
+
+    if (row >= n || col >= n)
+        return;
 
     const float4* b4 = reinterpret_cast<const float4*>(b);
-    const float* a_row[4];
-#pragma unroll
-    for (int r = 0; r < 4; ++r) {
-        a_row[r] = a + static_cast<size_t>(i0 + r) * n;
-    }
-
-    float4 acc[4];
-#pragma unroll
-    for (int r = 0; r < 4; ++r) {
-        acc[r] = make_float4(0.f, 0.f, 0.f, 0.f);
-    }
-
-    for (int k = 0; k < n; k += 4) {
-        const float4 b0 = b4[static_cast<size_t>(k + 0) * n4 + col4];
-        const float4 b1 = b4[static_cast<size_t>(k + 1) * n4 + col4];
-        const float4 b2 = b4[static_cast<size_t>(k + 2) * n4 + col4];
-        const float4 b3 = b4[static_cast<size_t>(k + 3) * n4 + col4];
-#pragma unroll
-        for (int r = 0; r < 4; ++r) {
-            const float4 av = *reinterpret_cast<const float4*>(a_row[r] + k);
-            Fma4(acc[r], av.x, b0);
-            Fma4(acc[r], av.y, b1);
-            Fma4(acc[r], av.z, b2);
-            Fma4(acc[r], av.w, b3);
-        }
-    }
-
     float4* c4 = reinterpret_cast<float4*>(c);
-#pragma unroll
-    for (int r = 0; r < 4; ++r) {
-        c4[static_cast<size_t>(i0 + r) * n4 + col4] = acc[r];
-    }
-}
 
-__global__ void GemmKernelScalar(const float* a, const float* b, float* c, int n) {
-    const int j = blockIdx.x * blockDim.x + threadIdx.x;
-    const int i = blockIdx.y * blockDim.y + threadIdx.y;
-    if (i >= n || j >= n) return;
+    float4 sum = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+    const size_t b_row_stride = static_cast<size_t>(n / 4);
+    int k = 0;
+    for (; k + 3 < n; k += 4) {
+        const float a0 = a[static_cast<size_t>(row) * n + k + 0];
+        const float a1 = a[static_cast<size_t>(row) * n + k + 1];
+        const float a2 = a[static_cast<size_t>(row) * n + k + 2];
+        const float a3 = a[static_cast<size_t>(row) * n + k + 3];
+
+        const float4 b0 = b4[static_cast<size_t>(k + 0) * b_row_stride + col4];
+        const float4 b1 = b4[static_cast<size_t>(k + 1) * b_row_stride + col4];
+        const float4 b2 = b4[static_cast<size_t>(k + 2) * b_row_stride + col4];
+        const float4 b3 = b4[static_cast<size_t>(k + 3) * b_row_stride + col4];
+
+        sum.x = fmaf(a0, b0.x, sum.x);
+        sum.y = fmaf(a0, b0.y, sum.y);
+        sum.z = fmaf(a0, b0.z, sum.z);
+        sum.w = fmaf(a0, b0.w, sum.w);
+
+        sum.x = fmaf(a1, b1.x, sum.x);
+        sum.y = fmaf(a1, b1.y, sum.y);
+        sum.z = fmaf(a1, b1.z, sum.z);
+        sum.w = fmaf(a1, b1.w, sum.w);
+
+        sum.x = fmaf(a2, b2.x, sum.x);
+        sum.y = fmaf(a2, b2.y, sum.y);
+        sum.z = fmaf(a2, b2.z, sum.z);
+        sum.w = fmaf(a2, b2.w, sum.w);
+
+        sum.x = fmaf(a3, b3.x, sum.x);
+        sum.y = fmaf(a3, b3.y, sum.y);
+        sum.z = fmaf(a3, b3.z, sum.z);
+        sum.w = fmaf(a3, b3.w, sum.w);
+    }
+
+    c4[static_cast<size_t>(row) * b_row_stride + col4] = sum;
+}
+__global__ void GemmNaiveScalar(const float* __restrict__ a,
+                                const float* __restrict__ b,
+                                float* __restrict__ c,
+                                int n)
+{
+    const int col = blockIdx.x * blockDim.x + threadIdx.x;
+    const int row = blockIdx.y * blockDim.y + threadIdx.y;
+
+    if (row >= n || col >= n)
+        return;
+
     float sum = 0.0f;
-    for (int k = 0; k < n; ++k) {
-        sum = fmaf(a[i * n + k], b[k * n + j], sum);
-    }
-    c[i * n + j] = sum;
+    for (int k = 0; k < n; ++k)
+        sum = fmaf(a[static_cast<size_t>(row) * n + k],
+                   b[static_cast<size_t>(k) * n + col], sum);
+
+    c[static_cast<size_t>(row) * n + col] = sum;
 }
 
-constexpr int kStreams = 4;
-
-struct GpuContext {
+struct GpuBuffers {
     float* d_a = nullptr;
     float* d_b = nullptr;
     float* d_c = nullptr;
-    size_t capacity = 0;
-    cudaStream_t streams[kStreams];
-    cudaEvent_t b_ready;
-    bool inited = false;
+    size_t capacity_bytes = 0;
+    cudaStream_t stream = nullptr;
+    std::mutex mutex;
 
-    void EnsureInit() {
-        if (inited) return;
-        for (int i = 0; i < kStreams; ++i) {
-            CUDA_CHECK(cudaStreamCreateWithFlags(&streams[i], cudaStreamNonBlocking));
-        }
-        CUDA_CHECK(cudaEventCreateWithFlags(&b_ready, cudaEventDisableTiming));
-        inited = true;
+    void EnsureStream()
+    {
+        if (!stream)
+            CUDA_CHECK(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
     }
 
-    void Release() {
+    void EnsureCapacity(size_t bytes)
+    {
+        if (bytes <= capacity_bytes)
+            return;
+        float* new_a = nullptr;
+        float* new_b = nullptr;
+        float* new_c = nullptr;
+
+        try {
+            CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&new_a), bytes));
+            CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&new_b), bytes));
+            CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&new_c), bytes));
+        } catch (...) {
+            if (new_a) cudaFree(new_a);
+            if (new_b) cudaFree(new_b);
+            if (new_c) cudaFree(new_c);
+            throw;
+        }
+
+        if (d_a) CUDA_CHECK(cudaFree(d_a));
+        if (d_b) CUDA_CHECK(cudaFree(d_b));
+        if (d_c) CUDA_CHECK(cudaFree(d_c));
+
+        d_a = new_a;
+        d_b = new_b;
+        d_c = new_c;
+        capacity_bytes = bytes;
+    }
+
+    ~GpuBuffers()
+    {
+        if (stream) {
+            cudaStreamSynchronize(stream);
+            cudaStreamDestroy(stream);
+        }
         if (d_a) cudaFree(d_a);
         if (d_b) cudaFree(d_b);
         if (d_c) cudaFree(d_c);
-        d_a = d_b = d_c = nullptr;
-        capacity = 0;
-    }
-
-    void EnsureCapacity(size_t elems) {
-        if (elems <= capacity) return;
-        Release();
-        const size_t bytes = elems * sizeof(float);
-        CUDA_CHECK(cudaMalloc(&d_a, bytes));
-        CUDA_CHECK(cudaMalloc(&d_b, bytes));
-        CUDA_CHECK(cudaMalloc(&d_c, bytes));
-        capacity = elems;
-    }
-
-    ~GpuContext() {
-        Release();
-        if (inited) {
-            for (int i = 0; i < kStreams; ++i) cudaStreamDestroy(streams[i]);
-            cudaEventDestroy(b_ready);
-        }
     }
 };
 
-GpuContext& Context() {
-    static GpuContext ctx;
-    return ctx;
+GpuBuffers& GetBuffers()
+{
+    static GpuBuffers buffers;
+    return buffers;
 }
+
 }
 
 std::vector<float> NaiveGemmCUDA(const std::vector<float>& a,
                                  const std::vector<float>& b,
-                                 int n) {
-    if (n <= 0) {
-        return std::vector<float>();
-    }
-    const size_t elems = static_cast<size_t>(n) * static_cast<size_t>(n);
-    if (a.size() != elems || b.size() != elems) {
-        throw std::invalid_argument("NaiveGemmCUDA: matrix size must be n*n");
-    }
+                                 int n)
+{
+    if (n < 0)
+        throw std::invalid_argument("NaiveGemmCUDA: n must not be negative");
 
-    GpuContext& ctx = Context();
-    ctx.EnsureInit();
-    ctx.EnsureCapacity(elems);
-    const size_t bytes = elems * sizeof(float);
+    if (n == 0)
+        return {};
 
-    if (n < 4) {
-        cudaStream_t s = ctx.streams[0];
-        CUDA_CHECK(cudaMemcpyAsync(ctx.d_a, a.data(), bytes, cudaMemcpyHostToDevice, s));
-        CUDA_CHECK(cudaMemcpyAsync(ctx.d_b, b.data(), bytes, cudaMemcpyHostToDevice, s));
-        dim3 block(8, 8);
-        dim3 grid(1, 1);
-        GemmKernelScalar<<<grid, block, 0, s>>>(ctx.d_a, ctx.d_b, ctx.d_c, n);
-        CUDA_CHECK(cudaGetLastError());
-        std::vector<float> result(elems);
-        CUDA_CHECK(cudaMemcpyAsync(result.data(), ctx.d_c, bytes, cudaMemcpyDeviceToHost, s));
-        CUDA_CHECK(cudaStreamSynchronize(s));
-        return result;
-    }
+    const size_t side = static_cast<size_t>(n);
+    if (side > std::numeric_limits<size_t>::max() / side)
+        throw std::length_error("NaiveGemmCUDA: matrix size overflow");
 
-    const int num_chunks = (n >= 512) ? kStreams : 1;
-    const int rows_per_chunk = n / num_chunks;
+    const size_t elements = side * side;
+    if (elements > std::numeric_limits<size_t>::max() / sizeof(float))
+        throw std::length_error("NaiveGemmCUDA: matrix byte size overflow");
 
-    CUDA_CHECK(cudaMemcpyAsync(ctx.d_b, b.data(), bytes, cudaMemcpyHostToDevice, ctx.streams[0]));
-    CUDA_CHECK(cudaEventRecord(ctx.b_ready, ctx.streams[0]));
+    if (a.size() != elements || b.size() != elements)
+        throw std::invalid_argument(
+            "NaiveGemmCUDA: both input matrices must contain n*n elements");
 
-    const dim3 block(32, 8);
-    for (int ch = 0; ch < num_chunks; ++ch) {
-        cudaStream_t s = ctx.streams[ch];
-        const size_t row_start = static_cast<size_t>(ch) * rows_per_chunk;
-        const size_t off = row_start * static_cast<size_t>(n);
-        const size_t chunk_bytes = static_cast<size_t>(rows_per_chunk) * n * sizeof(float);
+    const size_t bytes = elements * sizeof(float);
+    std::vector<float> result(elements);
 
-        CUDA_CHECK(cudaMemcpyAsync(ctx.d_a + off, a.data() + off, chunk_bytes,
-                                   cudaMemcpyHostToDevice, s));
+    GpuBuffers& gpu = GetBuffers();
+    std::lock_guard<std::mutex> lock(gpu.mutex);
 
-        if (ch != 0) {
-            CUDA_CHECK(cudaStreamWaitEvent(s, ctx.b_ready, 0));
-        }
+    gpu.EnsureStream();
+    gpu.EnsureCapacity(bytes);
 
-        const int col_threads = n / 4;
-        const int row_threads = rows_per_chunk / 4;
-        dim3 grid((col_threads + block.x - 1) / block.x,
-                  (row_threads + block.y - 1) / block.y);
-        GemmKernel4x4<<<grid, block, 0, s>>>(ctx.d_a + off, ctx.d_b, ctx.d_c + off,
-                                             n, rows_per_chunk);
-        CUDA_CHECK(cudaGetLastError());
+    CUDA_CHECK(cudaMemcpyAsync(gpu.d_a, a.data(), bytes,
+                               cudaMemcpyHostToDevice, gpu.stream));
+    CUDA_CHECK(cudaMemcpyAsync(gpu.d_b, b.data(), bytes,
+                               cudaMemcpyHostToDevice, gpu.stream));
+
+    if (n >= 4) {
+        const dim3 block(32, 8);
+        const dim3 grid((n / 4 + block.x - 1) / block.x,
+                        (n + block.y - 1) / block.y);
+
+        GemmNaive4Columns<<<grid, block, 0, gpu.stream>>>(
+            gpu.d_a, gpu.d_b, gpu.d_c, n);
+    } else {
+        const dim3 block(16, 16);
+        const dim3 grid((n + block.x - 1) / block.x,
+                        (n + block.y - 1) / block.y);
+
+        GemmNaiveScalar<<<grid, block, 0, gpu.stream>>>(
+            gpu.d_a, gpu.d_b, gpu.d_c, n);
     }
 
-    std::vector<float> result(elems);
+    CUDA_CHECK(cudaGetLastError());
 
-    for (int ch = 0; ch < num_chunks; ++ch) {
-        const size_t off = static_cast<size_t>(ch) * rows_per_chunk * static_cast<size_t>(n);
-        const size_t chunk_bytes = static_cast<size_t>(rows_per_chunk) * n * sizeof(float);
-        CUDA_CHECK(cudaMemcpyAsync(result.data() + off, ctx.d_c + off, chunk_bytes,
-                                   cudaMemcpyDeviceToHost, ctx.streams[ch]));
-    }
-    for (int ch = 0; ch < num_chunks; ++ch) {
-        CUDA_CHECK(cudaStreamSynchronize(ctx.streams[ch]));
-    }
+    CUDA_CHECK(cudaMemcpyAsync(result.data(), gpu.d_c, bytes,
+                               cudaMemcpyDeviceToHost, gpu.stream));
+    CUDA_CHECK(cudaStreamSynchronize(gpu.stream));
 
     return result;
 }
