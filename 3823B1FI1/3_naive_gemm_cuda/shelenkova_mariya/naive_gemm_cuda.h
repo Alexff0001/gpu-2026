@@ -1,10 +1,12 @@
-#ifndef __NAIVE_GEMM_CUDA_H
-#define __NAIVE_GEMM_CUDA_H
+#ifndef NAIVE_GEMM_CUDA_H
+#define NAIVE_GEMM_CUDA_H
 
 #include <vector>
 
-std::vector<float> NaiveGemmCUDA(const std::vector<float>& a,
-                                 const std::vector<float>& b,
-                                 int n);
+std::vector<float> NaiveGemmCUDA(
+    const std::vector<float>& a,
+    const std::vector<float>& b,
+    int n
+);
 
-#endif // __NAIVE_GEMM_CUDA_H
+#endif // NAIVE_GEMM_CUDA_H
