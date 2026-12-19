@@ -2,324 +2,237 @@
 
 #include <cuda_runtime.h>
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <mutex>
 #include <stdexcept>
-#include <string>
-#include <vector>
 
 namespace {
 
-constexpr int kThreadsPerBlock = 256;
-constexpr int kWarpsPerBlock = kThreadsPerBlock / 32;
-constexpr std::size_t kChunkTargetElements = std::size_t{1} << 23;
-constexpr int kNumStreams = 2;
+constexpr int kThreads = 256;
+constexpr int kWarp = 32;
+constexpr int kMaxTiles = 16;
+constexpr float kNegInf = -3.402823466e+38f;
 
-void CheckCudaError(cudaError_t error, const char* operation) {
-    if (error != cudaSuccess) {
-        throw std::runtime_error(std::string(operation) + ": " +
-                                 cudaGetErrorString(error));
+void throw_if_cuda_error(cudaError_t status) {
+    if (status != cudaSuccess) {
+        throw std::runtime_error(cudaGetErrorString(status));
     }
 }
 
-__device__ __forceinline__ float FastExp(float exponent) {
-    return expf(exponent);
-}
-
-struct RunningMaxSum {
-    float maximum;
-    float sum;
-};
-
-__device__ __forceinline__ RunningMaxSum Combine(RunningMaxSum left,
-                                                 RunningMaxSum right) {
-    if (left.maximum == -INFINITY) return right;
-    if (right.maximum == -INFINITY) return left;
-    const float combinedMaximum = fmaxf(left.maximum, right.maximum);
-    return {combinedMaximum,
-            left.sum * FastExp(left.maximum - combinedMaximum) +
-                right.sum * FastExp(right.maximum - combinedMaximum)};
-}
-
-__device__ __forceinline__ RunningMaxSum WarpReduce(RunningMaxSum value) {
-    for (int offset = 16; offset > 0; offset >>= 1) {
-        const RunningMaxSum neighbor{
-            __shfl_down_sync(0xffffffffu, value.maximum, offset),
-            __shfl_down_sync(0xffffffffu, value.sum, offset)};
-        value = Combine(value, neighbor);
+__device__ __forceinline__ float warp_max(float value) {
+#pragma unroll
+    for (int offset = kWarp / 2; offset > 0; offset >>= 1) {
+        value = fmaxf(value, __shfl_down_sync(0xffffffffu, value, offset));
     }
     return value;
 }
 
-__device__ __forceinline__ void BlockReduce(RunningMaxSum value,
-                                            float* sharedMaxima,
-                                            float* sharedSums,
-                                            int lane, int warp,
-                                            float* rowMaximum,
-                                            float* inverseSum) {
+__device__ __forceinline__ float warp_sum(float value) {
+#pragma unroll
+    for (int offset = kWarp / 2; offset > 0; offset >>= 1) {
+        value += __shfl_down_sync(0xffffffffu, value, offset);
+    }
+    return value;
+}
+
+__device__ float block_max(float value) {
+    __shared__ float partial[kThreads / kWarp];
+    const int lane = threadIdx.x & (kWarp - 1);
+    const int warp_id = threadIdx.x / kWarp;
+    value = warp_max(value);
     if (lane == 0) {
-        sharedMaxima[warp] = value.maximum;
-        sharedSums[warp] = value.sum;
+        partial[warp_id] = value;
     }
     __syncthreads();
-    if (warp == 0) {
-        value = (lane < kWarpsPerBlock)
-                    ? RunningMaxSum{sharedMaxima[lane], sharedSums[lane]}
-                    : RunningMaxSum{-INFINITY, 0.0f};
-        value = WarpReduce(value);
+    value = (threadIdx.x < kThreads / kWarp) ? partial[threadIdx.x] : kNegInf;
+    if (warp_id == 0) {
+        value = warp_max(value);
         if (lane == 0) {
-            sharedMaxima[0] = value.maximum;
-            sharedSums[0] = value.sum;
+            partial[0] = value;
         }
     }
     __syncthreads();
-    *rowMaximum = sharedMaxima[0];
-    *inverseSum = 1.0f / sharedSums[0];
+    return partial[0];
 }
 
-__global__ void SoftmaxKernelVec4(const float4* __restrict__ input,
-                                  float4* __restrict__ output,
-                                  int vectorsPerRow) {
-    const std::size_t rowOffset =
-        static_cast<std::size_t>(blockIdx.x) * vectorsPerRow;
-    const float4* row = input + rowOffset;
-    float4* outRow = output + rowOffset;
-    const int threadId = threadIdx.x;
-
-    float runningMaximum = -INFINITY;
-    float runningSum = 0.0f;
-    for (int vectorIndex = threadId; vectorIndex < vectorsPerRow;
-         vectorIndex += kThreadsPerBlock) {
-        const float4 value = row[vectorIndex];
-        const float components[4] = {value.x, value.y, value.z, value.w};
-        #pragma unroll
-        for (int component = 0; component < 4; ++component) {
-            const float element = components[component];
-            if (element > runningMaximum) {
-                runningSum *= FastExp(runningMaximum - element);
-                runningMaximum = element;
-            }
-            runningSum += FastExp(element - runningMaximum);
+__device__ float block_sum(float value) {
+    __shared__ float partial[kThreads / kWarp];
+    const int lane = threadIdx.x & (kWarp - 1);
+    const int warp_id = threadIdx.x / kWarp;
+    value = warp_sum(value);
+    if (lane == 0) {
+        partial[warp_id] = value;
+    }
+    __syncthreads();
+    value = (threadIdx.x < kThreads / kWarp) ? partial[threadIdx.x] : 0.0f;
+    if (warp_id == 0) {
+        value = warp_sum(value);
+        if (lane == 0) {
+            partial[0] = value;
         }
     }
+    __syncthreads();
+    return partial[0];
+}
 
-    __shared__ float sharedMaxima[kWarpsPerBlock];
-    __shared__ float sharedSums[kWarpsPerBlock];
-    float rowMaximum;
-    float inverseSum;
-    BlockReduce({runningMaximum, runningSum}, sharedMaxima, sharedSums,
-                threadId & 31, threadId >> 5, &rowMaximum, &inverseSum);
+__device__ __forceinline__ float max4(float4 v) {
+    return fmaxf(fmaxf(v.x, v.y), fmaxf(v.z, v.w));
+}
 
-    for (int vectorIndex = threadId; vectorIndex < vectorsPerRow;
-         vectorIndex += kThreadsPerBlock) {
-        const float4 value = row[vectorIndex];
-        float4 result;
-        result.x = FastExp(value.x - rowMaximum) * inverseSum;
-        result.y = FastExp(value.y - rowMaximum) * inverseSum;
-        result.z = FastExp(value.z - rowMaximum) * inverseSum;
-        result.w = FastExp(value.w - rowMaximum) * inverseSum;
-        outRow[vectorIndex] = result;
+__device__ __forceinline__ float4 exp4(float4 v, float row_max) {
+    v.x = __expf(v.x - row_max);
+    v.y = __expf(v.y - row_max);
+    v.z = __expf(v.z - row_max);
+    v.w = __expf(v.w - row_max);
+    return v;
+}
+
+__global__ void softmax_kernel(const float* __restrict__ in, float* __restrict__ out, int row_size) {
+    const float* row_in = in + static_cast<std::size_t>(blockIdx.x) * row_size;
+    float* row_out = out + static_cast<std::size_t>(blockIdx.x) * row_size;
+    const int n4 = row_size >> 2;
+    const float4* in4 = reinterpret_cast<const float4*>(row_in);
+    float4* out4 = reinterpret_cast<float4*>(row_out);
+
+    float4 tiles[kMaxTiles];
+    int tile_count = 0;
+    int cursor = threadIdx.x;
+    for (; cursor < n4 && tile_count < kMaxTiles; cursor += kThreads) {
+        tiles[tile_count++] = in4[cursor];
+    }
+
+    float local_max = kNegInf;
+    for (int t = 0; t < tile_count; ++t) {
+        local_max = fmaxf(local_max, max4(tiles[t]));
+    }
+    for (int i = cursor; i < n4; i += kThreads) {
+        local_max = fmaxf(local_max, max4(in4[i]));
+    }
+    const float row_max = block_max(local_max);
+
+    float local_sum = 0.0f;
+    for (int t = 0; t < tile_count; ++t) {
+        tiles[t] = exp4(tiles[t], row_max);
+        local_sum += tiles[t].x + tiles[t].y + tiles[t].z + tiles[t].w;
+    }
+    for (int i = cursor; i < n4; i += kThreads) {
+        const float4 e = exp4(in4[i], row_max);
+        local_sum += e.x + e.y + e.z + e.w;
+    }
+    const float scale = 1.0f / block_sum(local_sum);
+
+    int out_index = threadIdx.x;
+    for (int t = 0; t < tile_count; ++t) {
+        float4 e = tiles[t];
+        e.x *= scale;
+        e.y *= scale;
+        e.z *= scale;
+        e.w *= scale;
+        out4[out_index] = e;
+        out_index += kThreads;
+    }
+    for (int i = cursor; i < n4; i += kThreads) {
+        float4 e = exp4(in4[i], row_max);
+        e.x *= scale;
+        e.y *= scale;
+        e.z *= scale;
+        e.w *= scale;
+        out4[i] = e;
     }
 }
 
-__global__ void SoftmaxKernelScalar(const float* __restrict__ input,
-                                    float* __restrict__ output,
-                                    int rowSize) {
-    const std::size_t rowOffset =
-        static_cast<std::size_t>(blockIdx.x) * rowSize;
-    const float* row = input + rowOffset;
-    float* outRow = output + rowOffset;
-    const int threadId = threadIdx.x;
+__global__ void softmax_scalar_kernel(const float* __restrict__ in, float* __restrict__ out,
+                                      int row_size) {
+    const float* row_in = in + static_cast<std::size_t>(blockIdx.x) * row_size;
+    float* row_out = out + static_cast<std::size_t>(blockIdx.x) * row_size;
 
-    float runningMaximum = -INFINITY;
-    float runningSum = 0.0f;
-    for (int columnIndex = threadId; columnIndex < rowSize;
-         columnIndex += kThreadsPerBlock) {
-        const float element = row[columnIndex];
-        if (element > runningMaximum) {
-            runningSum *= FastExp(runningMaximum - element);
-            runningMaximum = element;
-        }
-        runningSum += FastExp(element - runningMaximum);
+    float local_max = kNegInf;
+    for (int i = threadIdx.x; i < row_size; i += kThreads) {
+        local_max = fmaxf(local_max, row_in[i]);
     }
+    const float row_max = block_max(local_max);
 
-    __shared__ float sharedMaxima[kWarpsPerBlock];
-    __shared__ float sharedSums[kWarpsPerBlock];
-    float rowMaximum;
-    float inverseSum;
-    BlockReduce({runningMaximum, runningSum}, sharedMaxima, sharedSums,
-                threadId & 31, threadId >> 5, &rowMaximum, &inverseSum);
-
-    for (int columnIndex = threadId; columnIndex < rowSize;
-         columnIndex += kThreadsPerBlock) {
-        outRow[columnIndex] =
-            FastExp(row[columnIndex] - rowMaximum) * inverseSum;
+    float local_sum = 0.0f;
+    for (int i = threadIdx.x; i < row_size; i += kThreads) {
+        const float e = __expf(row_in[i] - row_max);
+        row_out[i] = e;
+        local_sum += e;
+    }
+    const float scale = 1.0f / block_sum(local_sum);
+    for (int i = threadIdx.x; i < row_size; i += kThreads) {
+        row_out[i] *= scale;
     }
 }
 
-struct StreamSlot {
-    float* deviceInput = nullptr;
-    float* deviceOutput = nullptr;
-    float* pinnedInput = nullptr;
-    float* pinnedOutput = nullptr;
+struct GpuBuffers {
+    float* in = nullptr;
+    float* out = nullptr;
+    std::size_t capacity = 0;
     cudaStream_t stream = nullptr;
-    cudaEvent_t deviceToHostDone = nullptr;
-    std::size_t pendingOffset = 0;
-    std::size_t pendingSize = 0;
-    bool busy = false;
 
-    void ResetPending() {
-        busy = false;
-        pendingOffset = 0;
-        pendingSize = 0;
+    GpuBuffers() {
+        throw_if_cuda_error(cudaStreamCreate(&stream));
+    }
+
+    ~GpuBuffers() {
+        cudaFree(in);
+        cudaFree(out);
+        if (stream != nullptr) {
+            cudaStreamDestroy(stream);
+        }
+    }
+
+    GpuBuffers(const GpuBuffers&) = delete;
+    GpuBuffers& operator=(const GpuBuffers&) = delete;
+    GpuBuffers(GpuBuffers&&) = delete;
+    GpuBuffers& operator=(GpuBuffers&&) = delete;
+
+    void grow(std::size_t elements) {
+        if (elements <= capacity) {
+            return;
+        }
+        throw_if_cuda_error(cudaFree(in));
+        throw_if_cuda_error(cudaFree(out));
+        const std::size_t bytes = elements * sizeof(float);
+        throw_if_cuda_error(cudaMalloc(&in, bytes));
+        throw_if_cuda_error(cudaMalloc(&out, bytes));
+        capacity = elements;
     }
 };
 
-StreamSlot slots[kNumStreams];
-std::size_t slotCapacity = 0;
-std::mutex slotsMutex;
-
-void EnsureSlots(std::size_t chunkElements) {
-    if (slotCapacity >= chunkElements) return;
-    if (slotCapacity > 0) {
-        CheckCudaError(cudaDeviceSynchronize(), "cudaDeviceSynchronize");
-        for (StreamSlot& slot : slots) {
-            cudaStreamDestroy(slot.stream);
-            cudaEventDestroy(slot.deviceToHostDone);
-            cudaFree(slot.deviceInput);
-            cudaFree(slot.deviceOutput);
-            cudaFreeHost(slot.pinnedInput);
-            cudaFreeHost(slot.pinnedOutput);
-            slot.deviceInput = nullptr;
-            slot.deviceOutput = nullptr;
-            slot.pinnedInput = nullptr;
-            slot.pinnedOutput = nullptr;
-            slot.stream = nullptr;
-            slot.deviceToHostDone = nullptr;
-            slot.ResetPending();
-        }
-    }
-    slotCapacity = chunkElements;
-    for (StreamSlot& slot : slots) {
-        CheckCudaError(cudaMalloc(&slot.deviceInput,
-                                  chunkElements * sizeof(float)),
-                       "cudaMalloc(deviceInput)");
-        CheckCudaError(cudaMalloc(&slot.deviceOutput,
-                                  chunkElements * sizeof(float)),
-                       "cudaMalloc(deviceOutput)");
-        CheckCudaError(cudaMallocHost(&slot.pinnedInput,
-                                      chunkElements * sizeof(float)),
-                       "cudaMallocHost(pinnedInput)");
-        CheckCudaError(cudaMallocHost(&slot.pinnedOutput,
-                                      chunkElements * sizeof(float)),
-                       "cudaMallocHost(pinnedOutput)");
-        CheckCudaError(cudaStreamCreate(&slot.stream), "cudaStreamCreate");
-        CheckCudaError(cudaEventCreateWithFlags(
-                           &slot.deviceToHostDone, cudaEventDisableTiming),
-                       "cudaEventCreate");
-        slot.ResetPending();
-    }
+GpuBuffers& gpu_buffers() {
+    static GpuBuffers buffers;
+    return buffers;
 }
-
-struct SlotStateGuard {
-    ~SlotStateGuard() {
-        for (StreamSlot& slot : slots) {
-            slot.ResetPending();
-        }
-        cudaDeviceSynchronize();
-    }
-};
 
 }  // namespace
 
-std::vector<float> SoftmaxCUDA(const std::vector<float>& input,
-                               int row_count) {
-    const std::size_t elementCount = input.size();
-    if (elementCount == 0 || row_count <= 0) {
-        return {};
-    }
-    const std::size_t rowSize = elementCount / row_count;
-    if (rowSize == 0) {
+std::vector<float> SoftmaxCUDA(const std::vector<float>& input, int row_count) {
+    if (input.empty() || row_count <= 0) {
         return {};
     }
 
-    const bool useVectorizedKernel = rowSize % 4 == 0;
+    const std::size_t elements = input.size();
+    const int row_size = static_cast<int>(elements / static_cast<std::size_t>(row_count));
+    const std::size_t bytes = elements * sizeof(float);
+    GpuBuffers& buffers = gpu_buffers();
+    buffers.grow(elements);
 
-    std::lock_guard<std::mutex> lock(slotsMutex);
+    throw_if_cuda_error(
+        cudaMemcpyAsync(buffers.in, input.data(), bytes, cudaMemcpyHostToDevice, buffers.stream));
 
-    std::size_t rowsPerChunk =
-        std::max<std::size_t>(1, kChunkTargetElements / rowSize);
-    rowsPerChunk = std::min<std::size_t>(
-        rowsPerChunk, static_cast<std::size_t>(row_count));
-    const std::size_t chunkElements = rowsPerChunk * rowSize;
-
-    EnsureSlots(chunkElements);
-    std::vector<float> result(elementCount);
-
-    SlotStateGuard stateGuard;
-
-    const float* source = input.data();
-    float* destination = result.data();
-    std::size_t processedOffset = 0;
-    std::size_t remainingElements = elementCount;
-    int slotIndex = 0;
-
-    while (remainingElements > 0) {
-        StreamSlot& slot = slots[slotIndex];
-        if (slot.busy) {
-            CheckCudaError(cudaEventSynchronize(slot.deviceToHostDone),
-                           "cudaEventSynchronize");
-            std::memcpy(destination + slot.pendingOffset, slot.pinnedOutput,
-                        slot.pendingSize * sizeof(float));
-            slot.ResetPending();
-        }
-
-        const std::size_t chunkElementCount =
-            std::min(chunkElements, remainingElements);
-        std::memcpy(slot.pinnedInput, source + processedOffset,
-                    chunkElementCount * sizeof(float));
-
-        if (useVectorizedKernel) {
-            SoftmaxKernelVec4<<<static_cast<unsigned>(chunkElementCount / rowSize),
-                                kThreadsPerBlock, 0, slot.stream>>>(
-                reinterpret_cast<const float4*>(slot.deviceInput),
-                reinterpret_cast<float4*>(slot.deviceOutput),
-                static_cast<int>(rowSize / 4));
-        } else {
-            SoftmaxKernelScalar<<<static_cast<unsigned>(chunkElementCount / rowSize),
-                                  kThreadsPerBlock, 0, slot.stream>>>(
-                slot.deviceInput, slot.deviceOutput,
-                static_cast<int>(rowSize));
-        }
-        CheckCudaError(cudaGetLastError(), "softmax kernel launch");
-
-        CheckCudaError(cudaMemcpyAsync(slot.pinnedOutput, slot.deviceOutput,
-                                       chunkElementCount * sizeof(float),
-                                       cudaMemcpyDeviceToHost, slot.stream),
-                       "cudaMemcpyAsync D2H");
-        CheckCudaError(cudaEventRecord(slot.deviceToHostDone, slot.stream),
-                       "cudaEventRecord");
-
-        slot.busy = true;
-        slot.pendingOffset = processedOffset;
-        slot.pendingSize = chunkElementCount;
-        processedOffset += chunkElementCount;
-        remainingElements -= chunkElementCount;
-        slotIndex = (slotIndex + 1) % kNumStreams;
+    if ((row_size & 3) == 0) {
+        softmax_kernel<<<row_count, kThreads, 0, buffers.stream>>>(buffers.in, buffers.out,
+                                                                   row_size);
+    } else {
+        softmax_scalar_kernel<<<row_count, kThreads, 0, buffers.stream>>>(buffers.in, buffers.out,
+                                                                         row_size);
     }
+    throw_if_cuda_error(cudaGetLastError());
 
-    for (StreamSlot& slot : slots) {
-        if (slot.busy) {
-            CheckCudaError(cudaEventSynchronize(slot.deviceToHostDone),
-                           "cudaEventSynchronize");
-            std::memcpy(destination + slot.pendingOffset, slot.pinnedOutput,
-                        slot.pendingSize * sizeof(float));
-            slot.ResetPending();
-        }
-    }
-    return result;
+    std::vector<float> output(elements);
+
+    throw_if_cuda_error(
+        cudaMemcpyAsync(output.data(), buffers.out, bytes, cudaMemcpyDeviceToHost, buffers.stream));
+    throw_if_cuda_error(cudaStreamSynchronize(buffers.stream));
+    return output;
 }
