@@ -1063,6 +1063,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE3|pankov_andrey|0.2548|15|
 |3823B1PE3|samoylenko_ilya|0.2563|12|
 |3823B1PE4|terekhov_dmitriy|0.2563|7|
+|3823B1PE3|cheremkhin_andrey|0.2576|25|
 |3823B1PE4|sokolov_kirill|0.2587|24|
 |3823B1PE4|krasavin_artem|0.2588|20|
 |3823B1PE2|shakirova_esenia|0.2591|17|
@@ -1415,15 +1416,15 @@ Passed: 19
 |-----|----|------|-----|
 |3823B1PE3|;uchninkov_evgeniy|2/8|55|
 |3823B1PE3|Kamalagin_artem|**8/8**|**240**|
-|3823B1PE3|afanasyev_alexandr|**8/8**|**285**|
+|3823B1PE3|afanasyev_alexandr|**8/8**|**284**|
 |3823B1PE3|balchunayte_zlata|**8/8**|**307**|
-|3823B1PE3|batkov_filipp|**8/8**|**349**|
+|3823B1PE3|batkov_filipp|**8/8**|**348**|
 |3823B1PE3|bortsova_angelina|**8/8**|**417**|
 |3823B1PE3|borunov_vladislav|**8/8**|**381**|
 |3823B1PE3|buzulukski_danila|**8/8**|**292**|
-|3823B1PE3|cheremkhin_andrey|5/8|89|
+|3823B1PE3|cheremkhin_andrey|6/8|110|
 |3823B1PE3|dergachev_arseniy|**8/8**|**450**|
-|3823B1PE3|dorogin_vadim|**8/8**|**239**|
+|3823B1PE3|dorogin_vadim|**8/8**|**238**|
 |3823B1PE3|ermakov_alexei|**8/8**|**437**|
 |3823B1PE3|iskhakov_damir|7/8|229|
 |3823B1PE3|kopylov_danila|**8/8**|**341**|
@@ -1433,13 +1434,13 @@ Passed: 19
 |3823B1PE3|marin_lev|**8/8**|**428**|
 |3823B1PE3|pankov_andrey|**8/8**|**255**|
 |3823B1PE3|paramonov_leonid|**8/8**|**268**|
-|3823B1PE3|peterson_roman|**8/8**|**235**|
+|3823B1PE3|peterson_roman|**8/8**|**234**|
 |3823B1PE3|rastvorov_kirill|**8/8**|**441**|
 |3823B1PE3|salykina_alena|**8/8**|**338**|
 |3823B1PE3|samoylenko_ilya|**8/8**|**272**|
 |3823B1PE3|shemetov_daniil|**8/8**|**353**|
 |3823B1PE3|shkenev_ilya|**8/8**|**327**|
-|3823B1PE3|smetanin_dmitriy|**8/8**|**281**|
+|3823B1PE3|smetanin_dmitriy|**8/8**|**280**|
 |3823B1PE3|tochilin_evgeniy|**8/8**|**246**|
 
 Passed: 23
