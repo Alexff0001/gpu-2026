@@ -750,6 +750,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE2|romanov_rodion|0.1799|13|
 |3823B1PE1|golovanov_daniil|0.1801|10|
 |3823B1PE4|klimovich_viktor|0.1817|21|
+|3823B1PE2|badanov_alexandr|0.1817|22|
 |3823B1PE4|safronov_maksim|0.1821|10|
 |3823B1PE4|vdovin_artem|0.1823|16|
 |3823B1PE3|korolev_kuzma|0.1828|10|
@@ -1435,7 +1436,7 @@ Passed: 22
 |-----|----|------|-----|
 |3823B1PE2|akhmetov_daniil|**8/8**|**411**|
 |3823B1PE2|alekseev_artemi|**8/8**|**288**|
-|3823B1PE2|badanov_alexandr|2/8|45|
+|3823B1PE2|badanov_alexandr|3/8|69|
 |3823B1PE2|klimenko_vladislav|**8/8**|**394**|
 |3823B1PE2|klimov_mikhail|**8/8**|**350**|
 |3823B1PE2|kolotukhin_alexander|**8/8**|**397**|
@@ -1449,10 +1450,10 @@ Passed: 22
 |3823B1PE2|tsyplakov_kirill|7/8|289|
 |3823B1PE2|vasiliev_mikhail|**8/8**|**433**|
 |3823B1PE2|viderman_aleksandra|**8/8**|**443**|
-|3823B1PE2|vlasova_arina|**8/8**|**220**|
+|3823B1PE2|vlasova_arina|**8/8**|**219**|
 |3823B1PE2|yakimov_ilya|**8/8**|**302**|
 |3823B1PE2|yushkova_polina|**8/8**|**291**|
-|3823B1PE2|zorin_danila_artemovich|**8/8**|**365**|
+|3823B1PE2|zorin_danila_artemovich|**8/8**|**364**|
 |3823B1PE2|zyazeva_svetlana|**8/8**|**325**|
 |3823B1PE2|zyuzin_nikita|**8/8**|**394**|
 
