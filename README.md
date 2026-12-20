@@ -644,6 +644,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE4|sinev_timur|0.2739|13|
 |3823B1PE2|klimenko_vladislav|0.2741|3|
 |3823B1PE4|tsarkov_klim|0.2744|5|
+|3823B1PE2|badanov_alexandr|0.2747|22|
 |3823B1FI1|kosolapov_vitaliy|0.2749|4|
 |3823B1PE3|batkov_filipp|0.2750|2|
 |3823B1PE4|kaur_alexander|0.2772|17|
@@ -1434,7 +1435,7 @@ Passed: 22
 |-----|----|------|-----|
 |3823B1PE2|akhmetov_daniil|**8/8**|**411**|
 |3823B1PE2|alekseev_artemi|**8/8**|**288**|
-|3823B1PE2|badanov_alexandr|1/8|22|
+|3823B1PE2|badanov_alexandr|2/8|45|
 |3823B1PE2|klimenko_vladislav|**8/8**|**394**|
 |3823B1PE2|klimov_mikhail|**8/8**|**350**|
 |3823B1PE2|kolotukhin_alexander|**8/8**|**397**|
@@ -1442,7 +1443,7 @@ Passed: 22
 |3823B1PE2|olesnitskiy_vladimir|**8/8**|**349**|
 |3823B1PE2|ovchinnikov_matvey|**8/8**|**397**|
 |3823B1PE2|posternak_alexey|**8/8**|**371**|
-|3823B1PE2|romanov_rodion|**8/8**|**284**|
+|3823B1PE2|romanov_rodion|**8/8**|**283**|
 |3823B1PE2|shakirova_esenia|**8/8**|**299**|
 |3823B1PE2|sinev_artem|**8/8**|**385**|
 |3823B1PE2|tsyplakov_kirill|7/8|289|
