@@ -18,21 +18,22 @@ extern "C" __global__ void layernorm_kernel(
 ) {
     int row = blockIdx.x;
     int tid = threadIdx.x;
+    int block_size = blockDim.x;
 
-    extern __shared__ float shared[];
+    extern __shared__ float reduction[];
 
-    float* values = shared;
-    float* reduction = shared + blockDim.x;
+    int row_start = row * row_size;
 
-    int index = row * row_size + tid;
+    float local_sum = 0.0f;
 
-    values[tid] = input[index];
+    for (int col = tid; col < row_size; col += block_size) {
+        local_sum += input[row_start + col];
+    }
+
+    reduction[tid] = local_sum;
     __syncthreads();
 
-    reduction[tid] = values[tid];
-    __syncthreads();
-
-    for (int stride = blockDim.x / 2; stride > 0; stride /= 2) {
+    for (int stride = block_size / 2; stride > 0; stride /= 2) {
         if (tid < stride) {
             reduction[tid] += reduction[tid + stride];
         }
@@ -41,12 +42,18 @@ extern "C" __global__ void layernorm_kernel(
 
     float mean = reduction[0] / row_size;
     __syncthreads();
+    
+    float local_variance = 0.0f;
 
-    float diff = values[tid] - mean;
-    reduction[tid] = diff * diff;
+    for (int col = tid; col < row_size; col += block_size) {
+        float diff = input[row_start + col] - mean;
+        local_variance += diff * diff;
+    }
+
+    reduction[tid] = local_variance;
     __syncthreads();
 
-    for (int stride = blockDim.x / 2; stride > 0; stride /= 2) {
+    for (int stride = block_size / 2; stride > 0; stride /= 2) {
         if (tid < stride) {
             reduction[tid] += reduction[tid + stride];
         }
@@ -56,8 +63,12 @@ extern "C" __global__ void layernorm_kernel(
     float variance = reduction[0] / row_size;
     float inv_std = rsqrtf(variance + eps);
 
-    output[index] = (values[tid] - mean) * inv_std
-                    * gamma[tid] + beta[tid];
+    for (int col = tid; col < row_size; col += block_size) {
+        int index = row_start + col;
+
+        output[index] = (input[index] - mean) * inv_std
+                        * gamma[col] + beta[col];
+    }
 }
 """
 
@@ -100,9 +111,6 @@ def layernorm_pycuda(input, gamma, beta, row_size, eps=1e-5):
     if row_size & (row_size - 1):
         raise ValueError("row_size must be a power of 2")
 
-    if row_size > 1024:
-        raise ValueError("row_size must not exceed 1024")
-
     if input.size == 0 or input.size % row_size != 0:
         raise ValueError("Invalid input dimensions")
 
@@ -142,9 +150,9 @@ def layernorm_pycuda(input, gamma, beta, row_size, eps=1e-5):
         output_gpu,
         np.int32(row_size),
         np.float32(eps),
-        block=(row_size, 1, 1),
+        block=(256, 1, 1),
         grid=(row_count, 1, 1),
-        shared=2 * row_size * np.dtype(np.float32).itemsize
+        shared=256 * np.dtype(np.float32).itemsize
     )
 
     cuda.memcpy_dtoh(output, output_gpu)
