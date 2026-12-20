@@ -4,6 +4,7 @@
 #include <CL/cl.h>
 
 #include <cstddef>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -13,7 +14,7 @@ namespace {
 // GELU(x) = 0.5 x (1 + tanh(u / 2)) = x / (1 + exp(-u)),
 // u = 2 * sqrt(2/pi) * (x + 0.044715 x^3) = x * (1.5957691216 + 0.0713548163 x^2).
 // Each work-item handles 4 values; the tail (n % 4) is handled by the last item.
-const char* const kGeluSource = R"CLC(
+constexpr char kGeluSource[] = R"CLC(
 inline float4 gelu4(float4 x) {
     const float4 u = x * (1.5957691216f + 0.0713548163f * x * x);
     return x / (1.0f + native_exp(-u));
@@ -72,7 +73,8 @@ public:
         queue_ = clCreateCommandQueue(context_, device_, 0, &status);
         Check(status, "clCreateCommandQueue");
 
-        program_ = clCreateProgramWithSource(context_, 1, &kGeluSource, nullptr, &status);
+        const char* source = kGeluSource;
+        program_ = clCreateProgramWithSource(context_, 1, &source, nullptr, &status);
         Check(status, "clCreateProgramWithSource");
         status = clBuildProgram(program_, 1, &device_, "-cl-fast-relaxed-math", nullptr, nullptr);
         if (status != CL_SUCCESS) {
@@ -118,7 +120,7 @@ public:
         const std::size_t global = (items + local - 1) / local * local;
         Check(clEnqueueNDRangeKernel(queue_, kernel_, 1, nullptr, &global, &local, 0, nullptr, nullptr),
               "clEnqueueNDRangeKernel");
-        clFlush(queue_);  // start the GPU work now
+        Check(clFlush(queue_), "clFlush");  // start the GPU work now
 
         // Host allocation overlaps with the copy and the kernel.
         std::vector<float> output(n);
@@ -135,6 +137,9 @@ private:
         }
         if (src_) clReleaseMemObject(src_);
         if (dst_) clReleaseMemObject(dst_);
+        src_ = nullptr;
+        dst_ = nullptr;
+        capacity_ = 0;
         cl_int status = CL_SUCCESS;
         src_ = clCreateBuffer(context_, CL_MEM_READ_ONLY, bytes, nullptr, &status);
         Check(status, "clCreateBuffer");
@@ -155,10 +160,9 @@ private:
 };
 
 GeluRuntime& Runtime(int platform) {
-    static GeluRuntime* runtime = nullptr;
-    if (runtime == nullptr || runtime->PlatformIndex() != platform) {
-        delete runtime;
-        runtime = new GeluRuntime(platform);
+    static thread_local std::unique_ptr<GeluRuntime> runtime;
+    if (!runtime || runtime->PlatformIndex() != platform) {
+        runtime = std::make_unique<GeluRuntime>(platform);
     }
     return *runtime;
 }
