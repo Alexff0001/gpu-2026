@@ -9,7 +9,7 @@ from pycuda.compiler import SourceModule
 
 _BLOCK_SIZE = 256
 _WARP_SIZE = 32
-_WARPS_PER_BLOCK = _BLOCK_SIZE // _WARP_SIZE
+_WARPS_PER_BLOCK = _BLOCK_SIZE
 
 
 _KERNEL_SOURCE = r"""
@@ -84,9 +84,6 @@ extern "C" __global__ void layernorm_kernel(
     const float* row_input = input + offset;
     float* row_output = output + offset;
 
-
-    // 1. Вычисление среднего значения строки.
-
     float local_sum = 0.0f;
 
     for (
@@ -100,9 +97,6 @@ extern "C" __global__ void layernorm_kernel(
 
     const float mean =
         block_sum(local_sum, shared_sum) / (float)row_size;
-
-
-    // 2. Вычисление дисперсии строки.
 
     float local_variance = 0.0f;
 
@@ -119,8 +113,6 @@ extern "C" __global__ void layernorm_kernel(
     const float variance =
         block_sum(local_variance, shared_sum) / (float)row_size;
 
-
-    // 3. Нормализация и применение gamma и beta.
 
     const float inv_std = rsqrtf(variance + eps);
 
@@ -224,7 +216,7 @@ def layernorm_pycuda(input, gamma, beta, row_size, eps=1e-5):
     if x.size == 0:
         return np.empty(0, dtype=np.float32)
 
-    row_count = x.size // row_size
+    row_count = x.size
 
     output = np.empty_like(x)
 
