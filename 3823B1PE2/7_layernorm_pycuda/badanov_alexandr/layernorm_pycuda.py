@@ -216,7 +216,7 @@ def layernorm_pycuda(input, gamma, beta, row_size, eps=1e-5):
     if x.size == 0:
         return np.empty(0, dtype=np.float32)
 
-    row_count = x.size
+    row_count = x.size // row_size
 
     output = np.empty_like(x)
 
