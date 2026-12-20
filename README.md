@@ -1237,6 +1237,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE3|samoylenko_ilya|0.2040|12|
 |3823B1PE1|lazareva_ann|0.2180|9|
 |3823B1PE4|romanov_michail|0.2190|6|
+|3823B1PE2|vlasova_arina|0.2250|20|
 |3823B1PE3|afanasyev_alexandr|0.2430|7|
 |3823B1PE1|kondrashova_victoria|0.2490|6|
 |3823B1PE4|baranov_andrey|0.2880|10|
@@ -1245,7 +1246,6 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE1|shkryleva_svetlana|0.4370|18|
 |3823B1FI2|sannikov_ivan|0.4570|3|
 |3823B1PE2|tsyplakov_kirill|RUN FAILED|-|
-|3823B1PE2|vlasova_arina|RUN FAILED|-|
 |3823B1PE3|luchnikov_evgenii|RUN FAILED|-|
 
 ## 8_gelu_ocl (134217728 elements)
@@ -1446,14 +1446,14 @@ Passed: 22
 |3823B1PE2|tsyplakov_kirill|7/8|289|
 |3823B1PE2|vasiliev_mikhail|**8/8**|**433**|
 |3823B1PE2|viderman_aleksandra|**8/8**|**443**|
-|3823B1PE2|vlasova_arina|7/8|194|
+|3823B1PE2|vlasova_arina|**8/8**|**220**|
 |3823B1PE2|yakimov_ilya|**8/8**|**302**|
 |3823B1PE2|yushkova_polina|**8/8**|**291**|
 |3823B1PE2|zorin_danila_artemovich|**8/8**|**365**|
 |3823B1PE2|zyazeva_svetlana|**8/8**|**325**|
 |3823B1PE2|zyuzin_nikita|**8/8**|**394**|
 
-Passed: 19
+Passed: 20
 
 ## 3823B1PE3
 |Group|Name|Passed|Score|
@@ -1522,7 +1522,7 @@ Passed: 26
 
 Passed: 25
 
-**Total Passed: 105**
+**Total Passed: 106**
 
 ---
 *Maximum Score: 512 (64 per task)*

@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "/home/crazyproger/sandbox/./main.py", line 106, in <module>
-    main()
-  File "/home/crazyproger/sandbox/./main.py", line 48, in main
-    _ = layernorm_pycuda(input_flat, gamma, beta, cols)
-  File "/home/crazyproger/sandbox/layernorm_pycuda.py", line 104, in layernorm_pycuda
-    raise ValueError("row_size must not exceed 1024")
-ValueError: row_size must not exceed 1024
