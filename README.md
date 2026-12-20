@@ -443,6 +443,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1FI2|volkov_aleksei|0.2276|4|
 |3823B1PE3|kopylov_danila|0.2284|20|
 |3823B1PE1|perepelkin_iaroslav|0.2285|8|
+|3823B1PE4|denisov_artem|0.2286|26|
 |3823B1PE4|dilshodov_adkham|0.2292|2|
 |3823B1PE4|klimovich_viktor|0.2293|20|
 |3823B1FI2|ashihmin_daniil|0.2293|5|
@@ -1479,31 +1480,32 @@ Passed: 26
 ## 3823B1PE4
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
-|3823B1PE4|artyushkina_yulia|**8/8**|**253**|
-|3823B1PE4|baranov_andrey|**8/8**|**309**|
-|3823B1PE4|dergynov_sergey|**8/8**|**250**|
-|3823B1PE4|dilshodov_adkham|**8/8**|**486**|
-|3823B1PE4|imanov_sabutay|**8/8**|**322**|
-|3823B1PE4|kamaletdinov_ramzan|**8/8**|**294**|
-|3823B1PE4|karpich_ivan|**8/8**|**434**|
-|3823B1PE4|kaur_alexander|**8/8**|**202**|
-|3823B1PE4|klimovich_viktor|**8/8**|**247**|
-|3823B1PE4|krasavin_artem|**8/8**|**286**|
-|3823B1PE4|muhammadkhon_isram|**8/8**|**360**|
-|3823B1PE4|nazyrov_anvar|**8/8**|**268**|
-|3823B1PE4|peryashkin_vasily|**8/8**|**441**|
+|3823B1PE4|artyushkina_yulia|**8/8**|**252**|
+|3823B1PE4|baranov_andrey|**8/8**|**308**|
+|3823B1PE4|denisov_artem|1/8|38|
+|3823B1PE4|dergynov_sergey|**8/8**|**249**|
+|3823B1PE4|dilshodov_adkham|**8/8**|**485**|
+|3823B1PE4|imanov_sabutay|**8/8**|**321**|
+|3823B1PE4|kamaletdinov_ramzan|**8/8**|**293**|
+|3823B1PE4|karpich_ivan|**8/8**|**433**|
+|3823B1PE4|kaur_alexander|**8/8**|**201**|
+|3823B1PE4|klimovich_viktor|**8/8**|**246**|
+|3823B1PE4|krasavin_artem|**8/8**|**285**|
+|3823B1PE4|muhammadkhon_isram|**8/8**|**359**|
+|3823B1PE4|nazyrov_anvar|**8/8**|**267**|
+|3823B1PE4|peryashkin_vasily|**8/8**|**440**|
 |3823B1PE4|remizov_kirill|**8/8**|**441**|
-|3823B1PE4|romanov_michail|**8/8**|**368**|
-|3823B1PE4|safronov_maksim|**8/8**|**343**|
-|3823B1PE4|sinev_timur|**8/8**|**270**|
-|3823B1PE4|sokolov_kirill|**8/8**|**277**|
-|3823B1PE4|solonin_vladislav|**8/8**|**223**|
-|3823B1PE4|terekhov_dmitriy|**8/8**|**348**|
-|3823B1PE4|trofimov_nikita|**8/8**|**282**|
-|3823B1PE4|tsarkov_klim|**8/8**|**335**|
-|3823B1PE4|urin_oleg|**8/8**|**320**|
-|3823B1PE4|vdovin_artem|**8/8**|**293**|
-|3823B1PE4|zaharov_gleb|**8/8**|**348**|
+|3823B1PE4|romanov_michail|**8/8**|**367**|
+|3823B1PE4|safronov_maksim|**8/8**|**342**|
+|3823B1PE4|sinev_timur|**8/8**|**269**|
+|3823B1PE4|sokolov_kirill|**8/8**|**276**|
+|3823B1PE4|solonin_vladislav|**8/8**|**222**|
+|3823B1PE4|terekhov_dmitriy|**8/8**|**347**|
+|3823B1PE4|trofimov_nikita|**8/8**|**281**|
+|3823B1PE4|tsarkov_klim|**8/8**|**334**|
+|3823B1PE4|urin_oleg|**8/8**|**319**|
+|3823B1PE4|vdovin_artem|**8/8**|**292**|
+|3823B1PE4|zaharov_gleb|**8/8**|**347**|
 
 Passed: 25
 
