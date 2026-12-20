@@ -1277,6 +1277,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE1|rusakova_aleksandra|0.2386|2|
 |3823B1FI3|lifanov_kirill|0.2386|1|
 |3823B1PE2|posternak_alexey|0.2392|13|
+|3823B1FI1|shvetsova_kseniya|0.2393|6|
 |3823B1PE1|shkryleva_svetlana|0.2396|18|
 |3823B1PE2|zyazeva_svetlana|0.2397|14|
 |3823B1PE3|samoylenko_ilya|0.2398|12|
@@ -1356,7 +1357,6 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |3823B1PE2|shakirova_esenia|0.4606|17|
 |3823B1FI2|chyokotov_alexey|0.4624|4|
 |3823B1PE4|artyushkina_yulia|0.4662|21|
-|3823B1FI1|shvetsova_kseniya|RUN FAILED|-|
 |3823B1PE1|makoveeva_sofia|TEST FAILED|-|
 |3823B1PE4|denisov_artem|TEST FAILED|-|
 
@@ -1365,13 +1365,13 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
 |Group|Name|Passed|Score|
 |-----|----|------|-----|
 |3823B1FI1|dorofeev_ivan|**8/8**|**501**|
-|3823B1FI1|kosolapov_vitaliy|**8/8**|**455**|
+|3823B1FI1|kosolapov_vitaliy|**8/8**|**454**|
 |3823B1FI1|krykov_egor|**8/8**|**476**|
 |3823B1FI1|shelenkova_mariya|7/8|405|
-|3823B1FI1|shvetsova_kseniya|7/8|395|
+|3823B1FI1|shvetsova_kseniya|**8/8**|**450**|
 |3823B1FI1|zenin_anton|**8/8**|**492**|
 
-Passed: 4
+Passed: 5
 
 ## 3823B1FI2
 |Group|Name|Passed|Score|
@@ -1516,7 +1516,7 @@ Passed: 26
 
 Passed: 25
 
-**Total Passed: 104**
+**Total Passed: 105**
 
 ---
 *Maximum Score: 512 (64 per task)*
