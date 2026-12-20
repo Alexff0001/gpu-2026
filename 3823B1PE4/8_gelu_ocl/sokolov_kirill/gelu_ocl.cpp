@@ -3,6 +3,9 @@
 #ifndef CL_TARGET_OPENCL_VERSION
 #define CL_TARGET_OPENCL_VERSION 120
 #endif
+#ifndef CL_USE_DEPRECATED_OPENCL_1_2_APIS
+#define CL_USE_DEPRECATED_OPENCL_1_2_APIS
+#endif
 #include <CL/cl.h>
 
 #include <cstddef>
@@ -15,23 +18,11 @@ namespace {
 
 constexpr char source[] = R"CLC(
 __kernel void gelu(__global float* data, ulong count) {
-    const size_t i = get_global_id(0) * 4;
-    const float linear = 1.5957691216f;
-    const float cubic = linear * 0.044715f;
-
-    if (i + 4 <= count) {
-        const float4 x = vload4(0, data + i);
-        const float4 z = x * fma((float4)(cubic), x * x, (float4)(linear));
-        const float4 e = native_exp(-fabs(z));
-        const float4 numerator = select((float4)(1.0f), e, x < 0.0f);
-        vstore4(x * native_divide(numerator, 1.0f + e), 0, data + i);
-    } else {
-        for (size_t j = i; j < count; ++j) {
-            const float x = data[j];
-            const float z = x * fma(cubic, x * x, linear);
-            const float e = native_exp(-fabs(z));
-            data[j] = x * native_divide(x < 0.0f ? e : 1.0f, 1.0f + e);
-        }
+    const size_t i = get_global_id(0);
+    if (i < count) {
+        const float x = data[i];
+        const float z = 0.7978845608028654f * (x + 0.044715f * x * x * x);
+        data[i] = 0.5f * x * (1.0f + tanh(z));
     }
 }
 )CLC";
@@ -83,7 +74,7 @@ struct GeluState {
         const char* text = source;
         program = clCreateProgramWithSource(context, 1, &text, nullptr, &status);
         Check(status);
-        status = clBuildProgram(program, 1, &device, nullptr, nullptr, nullptr);
+        status = clBuildProgram(program, 1, &device, "-cl-std=CL1.2", nullptr, nullptr);
         if (status != CL_SUCCESS) {
             std::size_t length = 0;
             Check(clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, 0, nullptr, &length));
@@ -137,7 +128,7 @@ std::vector<float> GeluOCL(const std::vector<float>& input, int platform) {
     Check(clSetKernelArg(state.kernel, 0, sizeof(state.buffer), &state.buffer));
     Check(clSetKernelArg(state.kernel, 1, sizeof(count), &count));
 
-    const std::size_t work = (input.size() + 3) / 4;
+    const std::size_t work = input.size();
     Check(clEnqueueWriteBuffer(state.queue, state.buffer, CL_TRUE, 0, bytes,
                                input.data(), 0, nullptr, nullptr));
     Check(clEnqueueNDRangeKernel(state.queue, state.kernel, 1, nullptr, &work,
