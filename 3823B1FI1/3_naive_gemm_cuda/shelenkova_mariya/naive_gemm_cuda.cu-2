@@ -1,0 +1,141 @@
+#include "naive_gemm_cuda.h"
+
+#include <cuda_runtime.h>
+
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+
+namespace {
+
+constexpr int BLOCK_DIM = 16;
+
+void checkCuda(cudaError_t status, const char* message) {
+    if (status != cudaSuccess) {
+        throw std::runtime_error(
+            std::string(message) + ": " + cudaGetErrorString(status)
+        );
+    }
+}
+
+__global__ void matrixMultiply(
+    const float* __restrict__ matrixA,
+    const float* __restrict__ matrixB,
+    float* __restrict__ result,
+    int dimension
+) {
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
+
+    if (x >= dimension || y >= dimension) {
+        return;
+    }
+
+    float value = 0.0f;
+
+    for (int index = 0; index < dimension; ++index) {
+        const float left = matrixA[y * dimension + index];
+        const float right = matrixB[index * dimension + x];
+
+        value += left * right;
+    }
+
+    result[y * dimension + x] = value;
+}
+
+} // namespace
+
+std::vector<float> NaiveGemmCUDA(
+    const std::vector<float>& a,
+    const std::vector<float>& b,
+    int n
+) {
+    if (n < 0) {
+        throw std::invalid_argument("Matrix dimension must be non-negative");
+    }
+
+    if (n == 0) {
+        return {};
+    }
+
+    const std::size_t count =
+        static_cast<std::size_t>(n) * static_cast<std::size_t>(n);
+
+    if (a.size() != count || b.size() != count) {
+        throw std::invalid_argument("Input matrices have incorrect sizes");
+    }
+
+    std::vector<float> output(count);
+
+    float* gpuA = nullptr;
+    float* gpuB = nullptr;
+    float* gpuC = nullptr;
+
+    try {
+        const std::size_t memorySize = count * sizeof(float);
+
+        checkCuda(
+            cudaMalloc(reinterpret_cast<void**>(&gpuA), memorySize),
+            "Allocation of matrix A failed"
+        );
+
+        checkCuda(
+            cudaMalloc(reinterpret_cast<void**>(&gpuB), memorySize),
+            "Allocation of matrix B failed"
+        );
+
+        checkCuda(
+            cudaMalloc(reinterpret_cast<void**>(&gpuC), memorySize),
+            "Allocation of result matrix failed"
+        );
+
+        checkCuda(
+            cudaMemcpy(gpuA, a.data(), memorySize, cudaMemcpyHostToDevice),
+            "Copying matrix A failed"
+        );
+
+        checkCuda(
+            cudaMemcpy(gpuB, b.data(), memorySize, cudaMemcpyHostToDevice),
+            "Copying matrix B failed"
+        );
+
+        const dim3 threads(BLOCK_DIM, BLOCK_DIM);
+
+        const dim3 grid(
+            (n + BLOCK_DIM - 1) / BLOCK_DIM,
+            (n + BLOCK_DIM - 1) / BLOCK_DIM
+        );
+
+        matrixMultiply<<<grid, threads>>>(gpuA, gpuB, gpuC, n);
+
+        checkCuda(cudaGetLastError(), "Kernel execution failed");
+
+        checkCuda(
+            cudaDeviceSynchronize(),
+            "CUDA synchronization failed"
+        );
+
+        checkCuda(
+            cudaMemcpy(
+                output.data(),
+                gpuC,
+                memorySize,
+                cudaMemcpyDeviceToHost
+            ),
+            "Copying result matrix failed"
+        );
+
+    } catch (...) {
+        if (gpuA != nullptr) cudaFree(gpuA);
+        if (gpuB != nullptr) cudaFree(gpuB);
+        if (gpuC != nullptr) cudaFree(gpuC);
+
+        throw;
+    }
+
+    cudaFree(gpuA);
+    cudaFree(gpuB);
+    cudaFree(gpuC);
+
+    return output;
+}
