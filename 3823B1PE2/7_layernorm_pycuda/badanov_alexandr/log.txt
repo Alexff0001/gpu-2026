@@ -1,0 +1,20 @@
+Traceback (most recent call last):
+  File "/home/crazyproger/sandbox/./main.py", line 106, in <module>
+    main()
+  File "/home/crazyproger/sandbox/./main.py", line 95, in main
+    result_flat = layernorm_pycuda(input_data, gamma, beta, row_size)
+  File "/home/crazyproger/sandbox/layernorm_pycuda.py", line 225, in layernorm_pycuda
+    kernel(
+  File "/home/crazyproger/.local/lib/python3.10/site-packages/pycuda/driver.py", line 517, in function_call
+    Context.synchronize()
+pycuda._driver.LogicError: cuCtxSynchronize failed: an illegal memory access was encountered
+PyCUDA WARNING: a clean-up operation failed (dead context maybe?)
+cuMemFree failed: an illegal memory access was encountered
+PyCUDA WARNING: a clean-up operation failed (dead context maybe?)
+cuMemFree failed: an illegal memory access was encountered
+PyCUDA WARNING: a clean-up operation failed (dead context maybe?)
+cuMemFree failed: an illegal memory access was encountered
+PyCUDA WARNING: a clean-up operation failed (dead context maybe?)
+cuMemFree failed: an illegal memory access was encountered
+PyCUDA WARNING: a clean-up operation failed (dead context maybe?)
+cuModuleUnload failed: an illegal memory access was encountered
