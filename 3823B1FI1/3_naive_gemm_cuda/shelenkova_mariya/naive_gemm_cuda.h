@@ -6,7 +6,6 @@
 std::vector<float> NaiveGemmCUDA(
     const std::vector<float>& a,
     const std::vector<float>& b,
-    int n
-);
+    int n);
 
-#endif // NAIVE_GEMM_CUDA_H
+#endif  // NAIVE_GEMM_CUDA_H
